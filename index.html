@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WAV Pitch Scale Analyzer — Glass Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.11);
+      --glass-bg-hover: rgba(255, 255, 255, 0.19);
+      --glass-border: rgba(255, 255, 255, 0.24);
+      --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.38);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #ffffff;
+      background-color: #0b1120;
+    }
+
+    /* タブごとの背景画像レイヤー（クロスフェード＆スケールアニメーション） */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0;
+      transform: scale(1.04);
+      transition: opacity 0.85s var(--ease-spring), transform 1.2s var(--ease-spring);
+      z-index: -2;
+    }
+
+    .bg-layer.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .bg-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 20% 20%, rgba(15, 23, 42, 0.42), rgba(11, 17, 32, 0.8));
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: -1;
+    }
+
+    /* ガラスモーフィズム共通スタイル */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .glass-card-inner {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* 開閉式左サイドバー（緩急つきアニメーション） */
+    #sidebar {
+      width: 260px;
+      transition: width 0.55s var(--ease-spring), transform 0.55s var(--ease-spring);
+    }
+
+    #sidebar.collapsed {
+      width: 78px;
+    }
+
+    .sidebar-label {
+      opacity: 1;
+      transform: translateX(0);
+      white-space: nowrap;
+      transition: opacity 0.3s ease, transform 0.45s var(--ease-spring), width 0.45s var(--ease-spring);
+    }
+
+    #sidebar.collapsed .sidebar-label {
+      opacity: 0;
+      transform: translateX(-10px);
+      width: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #toggle-icon {
+      transition: transform 0.55s var(--ease-spring);
+    }
+
+    #sidebar.collapsed #toggle-icon {
+      transform: rotate(180deg);
+    }
+
+    /* タブ切り替えアニメーション */
+    .tab-view {
+      display: none;
+      animation: fadeSlideUp 0.45s var(--ease-spring) forwards;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.9), 0 2px 5px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.22);
+    }
+
+    /* 0〜10 ピッチメーターバーのグロー効果 */
+    #pitch-meter-fill {
+      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 50%, #f472b6 100%);
+      box-shadow: 0 0 20px rgba(129, 140, 248, 0.65);
+      transition: width 0.08s linear;
+    }
+
+    /* マウスオーバー用ガラスツールチップ */
+    #glass-tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      max-width: 280px;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(6px) scale(0.96);
+      transition: opacity 0.2s ease, transform 0.25s var(--ease-spring);
+    }
+
+    #glass-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @media (max-width: 768px) {
+      #sidebar {
+        position: fixed;
+        top: 12px;
+        bottom: 12px;
+        left: 12px;
+        z-index: 50;
+      }
+      #sidebar.collapsed {
+        width: 64px;
+      }
+      #main-wrapper {
+        padding-left: 84px;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-400/30 selection:text-white">
+
+  <!-- タブごとの背景画像（Unsplash） -->
+  <div id="bg-analyzer" class="bg-layer active" style="background-image: url('https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-language" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-terms" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-guide" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div class="bg-overlay"></div>
+
+  <!-- マウスオーバー解説ツールチップ -->
+  <div id="glass-tooltip" role="tooltip"></div>
+
+  <!-- トースト通知エリア -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- アプリ全体コンテナ -->
+  <div class="min-h-screen flex p-3 sm:p-5 gap-4 sm:gap-6">
+
+    <!-- 左サイドバー（開閉アニメーション付き） -->
+    <aside id="sidebar" class="glass-panel rounded-3xl flex flex-col justify-between p-3 sm:p-4 shrink-0 select-none relative">
+      <div>
+        <!-- ロゴ & 開閉ボタン -->
+        <div class="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-white/15">
+          <div class="flex items-center gap-3 overflow-hidden pl-1">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sky-400 via-indigo-500 to-pink-500 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/30">
+              <i data-lucide="audio-waveform" class="w-5 h-5 text-white"></i>
+            </div>
+            <div class="sidebar-label">
+              <h1 class="font-bold text-sm tracking-wide leading-tight">Pitch Analyzer</h1>
+              <p class="text-[11px] text-white/65">Scale 0.0 – 10.0</p>
+            </div>
+          </div>
+
+          <button
+            id="sidebar-toggle"
+            type="button"
+            data-tooltip-ja="左サイドバーの展開・縮小を緩急アニメーションで切り替えます"
+            data-tooltip-en="Smoothly expand or collapse the left navigation sidebar"
+            class="w-9 h-9 rounded-xl glass-card-inner hover:bg-white/20 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            aria-label="Toggle Sidebar"
+          >
+            <i id="toggle-icon" data-lucide="chevrons-left" class="w-4 h-4 text-white"></i>
+          </button>
+        </div>
+
+        <!-- ナビゲーションメニュー -->
+        <nav class="flex flex-col gap-2" aria-label="Main Navigation">
+          <button
+            type="button"
+            data-tab="analyzer"
+            data-tooltip-ja="WAVファイルを解析して音の高さを0〜10のスコアで可視化します"
+            data-tooltip-en="Analyze WAV audio files and visualize pitch height on a 0–10 scale"
+            class="nav-btn active flex items-center gap-3.5 px-3.5 py-3 rounded-2xl bg-white/20 border border-white/30 shadow-md transition-all cursor-pointer text-left"
+          >
+            <i data-lucide="activity" class="w-5 h-5 shrink-0 text-sky-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_analyzer">解析ツール</span>
+          </button>
+
+          <button
+            type="button"
+            data-tab="language"
+            data-tooltip-ja="表示言語（日本語 / English）をリアルタイムに切り替えます"
+            data-tooltip-en="Switch interface language between Japanese and English in real time"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left"
+          >
+            <i data-lucide="languages" class="w-5 h-5 shrink-0 text-emerald-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_language">言語設定</span>
+          </button>
+
+          <button
+            type="button"
+            data-tab="terms"
+            data-tooltip-ja="完全ローカル解析のプライバシー保護と利用規約を確認します"
+            data-tooltip-en="Review client-side privacy policy and terms of service"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left"
+          >
+            <i data-lucide="shield-check" class="w-5 h-5 shrink-0 text-amber-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_terms">利用規約</span>
+          </button>
+
+          <button
+            type="button"
+            data-tab="guide"
+            data-tooltip-ja="0〜10の計算方式やプリセット設定の使い方を表示します"
+            data-tooltip-en="Learn how the 0–10 pitch scale mapping and presets work"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left"
+          >
+            <i data-lucide="help-circle" class="w-5 h-5 shrink-0 text-purple-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_guide">使い方</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- サイドバー下部ステータス -->
+      <div class="glass-card-inner rounded-2xl p-3 flex items-center gap-3 overflow-hidden">
+        <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></div>
+        <div class="sidebar-label text-xs text-white/80">
+          <p class="font-medium" data-i18n="local_badge">完全ブラウザ内解析</p>
+          <p class="text-[11px] text-white/55" data-i18n="local_sub">音声は外部送信されません</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- メインコンテンツエリア -->
+    <main id="main-wrapper" class="flex-1 min-w-0 flex flex-col gap-5">
+
+      <!-- ヘッダーバー -->
+      <header class="glass-panel rounded-3xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="page-title" class="text-xl sm:text-2xl font-bold tracking-tight" data-i18n="title_analyzer">
+            WAV音高解析ツール (0 – 10 Scale)
+          </h2>
+          <p id="page-subtitle" class="text-xs sm:text-sm text-white/75 mt-0.5" data-i18n="subtitle_analyzer">
+            WAVファイルを解析し、音の高さ（周波数・音名）を0.0〜10.0の直感的なスケールでリアルタイム可視化します
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span class="glass-card-inner px-3.5 py-1.5 rounded-full text-xs font-medium text-white/90 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-sky-300"></i>
+            <span id="current-lang-badge">日本語 (JA)</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- ==================================================== -->
+      <!-- タブ1: 解析ツール (Analyzer) -->
+      <!-- ==================================================== -->
+      <section id="tab-analyzer" class="tab-view active">
+        <div class="flex flex-col gap-5">
+
+          <!-- 上段: ファイルアップロード & リアルタイム0-10メーター -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+            <!-- 左カラム (5カラム): WAVドロップゾーン & 再生コントロール -->
+            <div class="xl:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="file-audio" class="w-5 h-5 text-sky-300"></i>
+                  <h3 class="font-semibold text-base" data-i18n="upload_heading">WAVファイル読み込み</h3>
+                </div>
+                <span id="audio-file-badge" class="text-xs text-white/65 truncate max-w-[160px]" data-i18n="no_file">
+                  未選択
+                </span>
+              </div>
+
+              <label
+                for="wav-upload"
+                id="drop-zone"
+                data-tooltip-ja="WAVファイル（.wav）を選択するか、ここに直接ドラッグ＆ドロップして読み込みます"
+                data-tooltip-en="Select a WAV audio file (.wav) or drag and drop it directly here"
+                class="glass-card-inner hover:bg-white/15 border-2 border-dashed border-white/30 rounded-2xl p-5 flex flex-col items-center justify-center text-center cursor-pointer transition-all group"
+              >
+                <div class="w-12 h-12 rounded-2xl bg-sky-400/20 border border-sky-300/30 flex items-center justify-center mb-2.5 group-hover:scale-110 transition-transform">
+                  <i data-lucide="upload-cloud" class="w-6 h-6 text-sky-300"></i>
+                </div>
+                <p class="font-semibold text-sm mb-1" data-i18n="drop_title">WAVをドロップ、またはクリックして選択</p>
+                <p class="text-[11px] text-white/65" data-i18n="drop_desc">Web Audio APIで全トラックの音高を自動解析します</p>
+                <input type="file" id="wav-upload" accept="audio/wav,audio/x-wav,.wav" class="hidden" />
+              </label>
+
+              <!-- オーディオプレイヤーコントロール -->
+              <div class="glass-card-inner rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      id="btn-play-pause"
+                      disabled
+                      data-tooltip-ja="音声の再生・一時停止を切り替えます"
+                      data-tooltip-en="Play or pause the loaded WAV audio"
+                      class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-400 to-indigo-500 hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center cursor-pointer transition-all shadow-lg"
+                    >
+                      <i id="play-icon" data-lucide="play" class="w-4 h-4 text-white fill-white ml-0.5"></i>
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-stop"
+                      disabled
+                      data-tooltip-ja="再生を停止して先頭位置に戻します"
+                      data-tooltip-en="Stop playback and rewind to the beginning"
+                      class="w-9 h-9 rounded-xl glass-card-inner hover:bg-white/20 disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <i data-lucide="square" class="w-3.5 h-3.5 text-white"></i>
+                    </button>
+                  </div>
+
+                  <div class="text-xs font-mono text-white/85">
+                    <span id="time-current">0:00.0</span> / <span id="time-total">0:00.0</span>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 w-24" data-tooltip-ja="再生音量を調整します" data-tooltip-en="Adjust playback volume">
+                    <i data-lucide="volume-2" class="w-4 h-4 text-white/70 shrink-0"></i>
+                    <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" />
+                  </div>
+                </div>
+
+                <!-- シークバー -->
+                <div data-tooltip-ja="ドラッグして任意の再生位置へ移動します" data-tooltip-en="Drag to seek to any position in the audio track">
+                  <input type="range" id="seek-slider" min="0" max="100" step="0.1" value="0" disabled />
+                </div>
+              </div>
+            </div>
+
+            <!-- 右カラム (7カラム): ライブ0-10スコア表示 & 統計カード -->
+            <div class="xl:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div class="flex items-center justify-between border-b border-white/15 pb-3">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="gauge" class="w-5 h-5 text-pink-300"></i>
+                  <h3 class="font-semibold text-base" data-i18n="live_meter_heading">リアルタイム音高メーター (0 – 10)</h3>
+                </div>
+                <span id="detect-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-white/80" data-i18n="status_idle">
+                  待機中
+                </span>
+              </div>
+
+              <!-- 大きなライブ数値表示 -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                <div class="sm:col-span-1 glass-card-inner rounded-2xl p-4 text-center">
+                  <p class="text-[11px] uppercase tracking-wider text-white/65 mb-1" data-i18n="label_live_score">音高スコア (0–10)</p>
+                  <p id="live-score" class="text-4xl sm:text-5xl font-bold font-mono bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300 bg-clip-text text-transparent">
+                    --
+                  </p>
+                </div>
+
+                <div class="sm:col-span-1 glass-card-inner rounded-2xl p-4 text-center">
+                  <p class="text-[11px] uppercase tracking-wider text-white/65 mb-1" data-i18n="label_live_freq">周波数 (Hz)</p>
+                  <p id="live-freq" class="text-2xl sm:text-3xl font-bold font-mono text-white">
+                    -- <span class="text-sm font-normal text-white/60">Hz</span>
+                  </p>
+                </div>
+
+                <div class="sm:col-span-1 glass-card-inner rounded-2xl p-4 text-center">
+                  <p class="text-[11px] uppercase tracking-wider text-white/65 mb-1" data-i18n="label_live_note">検出音名 (Note)</p>
+                  <p id="live-note" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-300">
+                    --
+                  </p>
+                </div>
+              </div>
+
+              <!-- 0〜10 グローメーターバー -->
+              <div class="flex flex-col gap-1.5" data-tooltip-ja="現在の音の高さを0.0（最低）〜10.0（最高）でリアルタイム表示するゲージです" data-tooltip-en="Glowing meter bar mapping current pitch from 0.0 (lowest) to 10.0 (highest)">
+                <div class="h-6 w-full rounded-full bg-slate-900/60 border border-white/20 p-1 overflow-hidden relative">
+                  <div id="pitch-meter-fill" class="h-full rounded-full" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] font-mono text-white/60 px-1">
+                  <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+                </div>
+              </div>
+
+              <!-- 統計サマリーカード (4つ) -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="glass-card-inner rounded-2xl p-3 text-center" data-tooltip-ja="音声全体で検出された音高スコアの平均値" data-tooltip-en="Average detected pitch score (0–10) across the track">
+                  <p class="text-[10px] text-white/65" data-i18n="stat_avg">平均スコア</p>
+                  <p id="stat-avg" class="text-lg font-bold font-mono text-sky-200 mt-0.5">--</p>
+                </div>
+                <div class="glass-card-inner rounded-2xl p-3 text-center" data-tooltip-ja="音声全体での最高音高スコア" data-tooltip-en="Maximum detected pitch score (0–10)">
+                  <p class="text-[10px] text-white/65" data-i18n="stat_max">最高スコア</p>
+                  <p id="stat-max" class="text-lg font-bold font-mono text-pink-200 mt-0.5">--</p>
+                </div>
+                <div class="glass-card-inner rounded-2xl p-3 text-center" data-tooltip-ja="音声全体での最低音高スコア" data-tooltip-en="Minimum detected pitch score (0–10)">
+                  <p class="text-[10px] text-white/65" data-i18n="stat_min">最低スコア</p>
+                  <p id="stat-min" class="text-lg font-bold font-mono text-emerald-200 mt-0.5">--</p>
+                </div>
+                <div class="glass-card-inner rounded-2xl p-3 text-center" data-tooltip-ja="検出された周波数の最小値〜最大値 (Hz)" data-tooltip-en="Detected frequency range from minimum to maximum Hz">
+                  <p class="text-[10px] text-white/65" data-i18n="stat_range">検出周波数帯</p>
+                  <p id="stat-range" class="text-xs sm:text-sm font-bold font-mono text-amber-200 mt-1">--</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 中段: 0-10 ピッチタイムライングラフ (Canvas) -->
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="line-chart" class="w-5 h-5 text-sky-300"></i>
+                <h3 class="font-semibold text-base" data-i18n="chart_heading">音高タイムライングラフ (0.0 – 10.0)</h3>
+              </div>
+
+              <button
+                id="btn-export-csv"
+                type="button"
+                disabled
+                data-tooltip-ja="解析した時系列データ（時間・Hz・音名・0〜10スコア）をCSVファイルとして出力します"
+                data-tooltip-en="Export full timeline data (time, Hz, musical note, 0–10 score) as CSV"
+                class="px-4 py-2 rounded-xl bg-white/15 hover:bg-sky-400/30 disabled:opacity-40 disabled:pointer-events-none border border-white/25 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <i data-lucide="download" class="w-3.5 h-3.5 text-sky-300"></i>
+                <span data-i18n="btn_export_csv">CSVエクスポート</span>
+              </button>
+            </div>
+
+            <div class="w-full h-64 sm:h-72 rounded-2xl bg-slate-950/55 border border-white/15 p-2 relative overflow-hidden" data-tooltip-ja="音声全体の音の高さの変化（0〜10）。クリックするとその時間にシークできます。" data-tooltip-en="Full-track pitch curve (0–10). Click anywhere on the chart to jump playback to that time.">
+              <canvas id="pitch-chart" class="w-full h-full block cursor-crosshair"></canvas>
+            </div>
+          </div>
+
+          <!-- 下段: スケール設定 & プリセット -->
+          <div class="glass-panel rounded-3xl p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3 mb-4">
+              <div class="flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-5 h-5 text-indigo-300"></i>
+                <h3 class="font-semibold text-base" data-i18n="settings_heading">0–10 マッピング範囲・スケール設定</h3>
+              </div>
+
+              <!-- プリセットボタン群 -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-preset="voice"
+                  data-tooltip-ja="人の声・ボーカル向けの周波数帯 (80 – 1000 Hz) に設定します"
+                  data-tooltip-en="Set mapping range optimized for human voice (80 – 1000 Hz)"
+                  class="preset-btn px-3 py-1.5 rounded-xl glass-card-inner hover:bg-white/20 text-xs font-medium cursor-pointer transition-colors"
+                  data-i18n="preset_voice"
+                >
+                  声 (80–1000Hz)
+                </button>
+                <button
+                  type="button"
+                  data-preset="piano"
+                  data-tooltip-ja="ピアノ全88鍵の音域 (27 – 4186 Hz) に設定します"
+                  data-tooltip-en="Set mapping range to full 88-key piano (27 – 4186 Hz)"
+                  class="preset-btn px-3 py-1.5 rounded-xl glass-card-inner hover:bg-white/20 text-xs font-medium cursor-pointer transition-colors"
+                  data-i18n="preset_piano"
+                >
+                  ピアノ (27–4186Hz)
+                </button>
+                <button
+                  type="button"
+                  data-preset="auto"
+                  data-tooltip-ja="読み込んだWAVファイルの最低〜最高周波数に自動で合わせます"
+                  data-tooltip-en="Automatically fit min/max range to the loaded audio file"
+                  class="preset-btn px-3 py-1.5 rounded-xl glass-card-inner hover:bg-sky-400/25 border border-sky-300/30 text-xs font-semibold text-sky-200 cursor-pointer transition-colors"
+                  data-i18n="preset_auto"
+                >
+                  自動フィット
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <!-- 最小周波数 (0.0) -->
+              <div class="glass-card-inner rounded-2xl p-4" data-tooltip-ja="スコア 0.0 に対応する最低周波数を指定します" data-tooltip-en="Frequency mapped to score 0.0">
+                <div class="flex justify-between text-xs mb-2">
+                  <span data-i18n="label_min_hz">スコア 0 の周波数 (Min Hz)</span>
+                  <span id="val-min-hz" class="font-mono bg-white/15 px-2 py-0.5 rounded">80 Hz</span>
+                </div>
+                <input type="range" id="input-min-hz" min="20" max="500" value="80" step="1" />
+              </div>
+
+              <!-- 最大周波数 (10.0) -->
+              <div class="glass-card-inner rounded-2xl p-4" data-tooltip-ja="スコア 10.0 に対応する最高周波数を指定します" data-tooltip-en="Frequency mapped to score 10.0">
+                <div class="flex justify-between text-xs mb-2">
+                  <span data-i18n="label_max_hz">スコア 10 の周波数 (Max Hz)</span>
+                  <span id="val-max-hz" class="font-mono bg-white/15 px-2 py-0.5 rounded">1000 Hz</span>
+                </div>
+                <input type="range" id="input-max-hz" min="300" max="4500" value="1000" step="10" />
+              </div>
+
+              <!-- スケール計算モード -->
+              <div class="glass-card-inner rounded-2xl p-4 flex flex-col justify-between" data-tooltip-ja="対数(Log)は人間の音感(オクターブ)に沿った自然な0〜10分布、線形(Linear)は周波数比そのままの分布になります" data-tooltip-en="Logarithmic matches human pitch perception (octaves). Linear maps raw Hz proportionally.">
+                <span class="text-xs mb-2 block" data-i18n="label_scale_mode">スケール計算モード</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-scale="log"
+                    class="scale-mode-btn active py-2 rounded-xl text-xs font-semibold bg-white/25 border border-white/35 cursor-pointer transition-all"
+                    data-i18n="scale_log"
+                  >
+                    対数 (Log)
+                  </button>
+                  <button
+                    type="button"
+                    data-scale="linear"
+                    class="scale-mode-btn py-2 rounded-xl text-xs font-medium bg-white/5 border border-transparent text-white/75 hover:bg-white/15 cursor-pointer transition-all"
+                    data-i18n="scale_linear"
+                  >
+                    線形 (Linear)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
+      <!-- タブ2: 言語設定 (Language Settings) -->
+      <!-- ==================================================== -->
+      <section id="tab-language" class="tab-view">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-3xl">
+          <div class="flex items-center gap-3 mb-2">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-400/20 border border-emerald-300/30 flex items-center justify-center">
+              <i data-lucide="globe" class="w-5 h-5 text-emerald-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="lang_heading">言語設定 / Language Settings</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="lang_sub">インターフェースとマウスオーバー解説の表示言語を選択してください</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+            <button
+              type="button"
+              data-lang-choice="ja"
+              data-tooltip-ja="アプリ全体の表記とツールチップを日本語に設定します"
+              data-tooltip-en="Set the entire interface and tooltips to Japanese"
+              class="lang-option active glass-card-inner p-5 rounded-2xl border-2 border-sky-400/80 bg-white/15 text-left transition-all cursor-pointer flex items-center justify-between"
+            >
+              <div>
+                <span class="text-xs uppercase tracking-wider text-sky-300 font-semibold">Japanese</span>
+                <p class="text-lg font-bold mt-0.5">日本語</p>
+                <p class="text-xs text-white/65 mt-1">標準の日本語インターフェース</p>
+              </div>
+              <i data-lucide="check-circle-2" class="w-6 h-6 text-sky-300 lang-check"></i>
+            </button>
+
+            <button
+              type="button"
+              data-lang-choice="en"
+              data-tooltip-ja="アプリ全体の表記とツールチップを英語（English）に切り替えます"
+              data-tooltip-en="Switch the entire interface and tooltips to English"
+              class="lang-option glass-card-inner p-5 rounded-2xl border-2 border-transparent hover:bg-white/15 text-left transition-all cursor-pointer flex items-center justify-between"
+            >
+              <div>
+                <span class="text-xs uppercase tracking-wider text-emerald-300 font-semibold">English</span>
+                <p class="text-lg font-bold mt-0.5">English (US)</p>
+                <p class="text-xs text-white/65 mt-1">Full English UI & Tooltips</p>
+              </div>
+              <i data-lucide="check-circle-2" class="w-6 h-6 text-sky-300 lang-check opacity-0"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
+      <!-- タブ3: 利用規約 (Terms of Service) -->
+      <!-- ==================================================== -->
+      <section id="tab-terms" class="tab-view">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-4xl flex flex-col gap-5">
+          <div class="flex items-center gap-3 border-b border-white/15 pb-4">
+            <div class="w-10 h-10 rounded-2xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center">
+              <i data-lucide="file-text" class="w-5 h-5 text-amber-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="terms_heading">利用規約 / Terms of Service</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="terms_sub">WAV Pitch Scale Analyzer を安全にご利用いただくための規定</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed text-white/85">
+            <div class="glass-card-inner rounded-2xl p-5">
+              <h4 class="font-bold text-white mb-2 flex items-center gap-2">
+                <i data-lucide="lock" class="w-4 h-4 text-sky-300"></i>
+                <span data-i18n="terms_1_title">1. 完全ブラウザ内処理とプライバシー</span>
+              </h4>
+              <p class="text-xs sm:text-sm text-white/75" data-i18n="terms_1_body">
+                アップロードされたすべてのWAV音声データは、お使いの端末のブラウザ内（Web Audio API）でのみデコード・解析されます。外部サーバーへの送信・保存は一切行われません。
+              </p>
+            </div>
+
+            <div class="glass-card-inner rounded-2xl p-5">
+              <h4 class="font-bold text-white mb-2 flex items-center gap-2">
+                <i data-lucide="copyright" class="w-4 h-4 text-emerald-300"></i>
+                <span data-i18n="terms_2_title">2. 著作権と利用範囲</span>
+              </h4>
+              <p class="text-xs sm:text-sm text-white/75" data-i18n="terms_2_body">
+                解析されたCSVデータおよび結果の権利は利用者に帰属します。ご自身が権利を有する音声ファイル、または分析が許諾されたデータに対してご利用ください。
+              </p>
+            </div>
+
+            <div class="glass-card-inner rounded-2xl p-5">
+              <h4 class="font-bold text-white mb-2 flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-300"></i>
+                <span data-i18n="terms_3_title">3. 解析精度と免責事項</span>
+              </h4>
+              <p class="text-xs sm:text-sm text-white/75" data-i18n="terms_3_body">
+                本ツールは自己相関法（Autocorrelation）を用いて単音・主旋律の基本周波数(F0)を推定します。和音やノイズの多い音源では正確に検出できない場合があります。
+              </p>
+            </div>
+
+            <div class="glass-card-inner rounded-2xl p-5">
+              <h4 class="font-bold text-white mb-2 flex items-center gap-2">
+                <i data-lucide="refresh-cw" class="w-4 h-4 text-purple-300"></i>
+                <span data-i18n="terms_4_title">4. 規約の更新</span>
+              </h4>
+              <p class="text-xs sm:text-sm text-white/75" data-i18n="terms_4_body">
+                機能改善やブラウザ仕様変更に伴い、予告なく本規約およびアプリ仕様を更新する場合があります。最新の内容は本画面にて随時ご確認いただけます。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
+      <!-- タブ4: 使い方 (Guide) -->
+      <!-- ==================================================== -->
+      <section id="tab-guide" class="tab-view">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-4xl flex flex-col gap-5">
+          <div class="flex items-center gap-3 border-b border-white/15 pb-4">
+            <div class="w-10 h-10 rounded-2xl bg-purple-400/20 border border-purple-300/30 flex items-center justify-center">
+              <i data-lucide="book-open" class="w-5 h-5 text-purple-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="guide_heading">使い方ガイド</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="guide_sub">WAV音声の音の高さを0〜10のスコアで解析する手順</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="glass-card-inner rounded-2xl p-5">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-400/25 text-sky-200">STEP 01</span>
+              <h4 class="font-bold mt-3 mb-1.5" data-i18n="guide_s1_t">WAVを読み込む</h4>
+              <p class="text-xs text-white/75 leading-relaxed" data-i18n="guide_s1_d">
+                解析したいWAVファイルをドロップ枠に入れると、自動的に全トラックの音高解析と0–10タイムライングラフの作成が始まります。
+              </p>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-5">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-400/25 text-indigo-200">STEP 02</span>
+              <h4 class="font-bold mt-3 mb-1.5" data-i18n="guide_s2_t">再生しながら確認</h4>
+              <p class="text-xs text-white/75 leading-relaxed" data-i18n="guide_s2_d">
+                再生ボタンを押すと音声に同期してメーターとグラフの再生ヘッドが動きます。グラフをクリックすると好きな位置へジャンプできます。
+              </p>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-5">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-400/25 text-emerald-200">STEP 03</span>
+              <h4 class="font-bold mt-3 mb-1.5" data-i18n="guide_s3_t">範囲調整 & CSV保存</h4>
+              <p class="text-xs text-white/75 leading-relaxed" data-i18n="guide_s3_d">
+                「声」「ピアノ」「自動フィット」プリセットで0と10の基準を調整できます。時系列データはCSVとしてエクスポート可能です。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // Lucideアイコン初期化
+    lucide.createIcons();
+
+    // ==========================================
+    // 1. 多言語辞書データ (日本語 / English)
+    // ==========================================
+    const i18n = {
+      ja: {
+        nav_analyzer: "解析ツール",
+        nav_language: "言語設定",
+        nav_terms: "利用規約",
+        nav_guide: "使い方",
+        local_badge: "完全ブラウザ内解析",
+        local_sub: "音声は外部送信されません",
+        title_analyzer: "WAV音高解析ツール (0 – 10 Scale)",
+        subtitle_analyzer: "WAVファイルを解析し、音の高さ（周波数・音名）を0.0〜10.0の直感的なスケールでリアルタイム可視化します",
+        title_language: "言語設定",
+        subtitle_language: "アプリの表示言語を日本語または英語に切り替えます",
+        title_terms: "利用規約",
+        subtitle_terms: "プライバシー保護と音声解析に関する利用条件",
+        title_guide: "使い方ガイド",
+        subtitle_guide: "WAV音声から0〜10の音高スコアを取得する基本手順",
+        upload_heading: "WAVファイル読み込み",
+        no_file: "未選択",
+        drop_title: "WAVをドロップ、またはクリックして選択",
+        drop_desc: "Web Audio APIで全トラックの音高を自動解析します",
+        live_meter_heading: "リアルタイム音高メーター (0 – 10)",
+        status_idle: "待機中",
+        status_analyzing: "解析中...",
+        status_ready: "解析完了",
+        status_playing: "再生中",
+        label_live_score: "音高スコア (0–10)",
+        label_live_freq: "周波数 (Hz)",
+        label_live_note: "検出音名 (Note)",
+        stat_avg: "平均スコア",
+        stat_max: "最高スコア",
+        stat_min: "最低スコア",
+        stat_range: "検出周波数帯",
+        chart_heading: "音高タイムライングラフ (0.0 – 10.0)",
+        btn_export_csv: "CSVエクスポート",
+        settings_heading: "0–10 マッピング範囲・スケール設定",
+        preset_voice: "声 (80–1000Hz)",
+        preset_piano: "ピアノ (27–4186Hz)",
+        preset_auto: "自動フィット",
+        label_min_hz: "スコア 0 の周波数 (Min Hz)",
+        label_max_hz: "スコア 10 の周波数 (Max Hz)",
+        label_scale_mode: "スケール計算モード",
+        scale_log: "対数 (Log)",
+        scale_linear: "線形 (Linear)",
+        lang_heading: "言語設定 / Language Settings",
+        lang_sub: "インターフェースとマウスオーバー解説の表示言語を選択してください",
+        terms_heading: "利用規約 / Terms of Service",
+        terms_sub: "WAV Pitch Scale Analyzer を安全にご利用いただくための規定",
+        terms_1_title: "1. 完全ブラウザ内処理とプライバシー",
+        terms_1_body: "アップロードされたすべてのWAV音声データは、お使いの端末のブラウザ内（Web Audio API）でのみデコード・解析されます。外部サーバーへの送信・保存は一切行われません。",
+        terms_2_title: "2. 著作権と利用範囲",
+        terms_2_body: "解析されたCSVデータおよび結果の権利は利用者に帰属します。ご自身が権利を有する音声ファイル、または分析が許諾されたデータに対してご利用ください。",
+        terms_3_title: "3. 解析精度と免責事項",
+        terms_3_body: "本ツールは自己相関法（Autocorrelation）を用いて単音・主旋律の基本周波数(F0)を推定します。和音やノイズの多い音源では正確に検出できない場合があります。",
+        terms_4_title: "4. 規約の更新",
+        terms_4_body: "機能改善やブラウザ仕様変更に伴い、予告なく本規約およびアプリ仕様を更新する場合があります。最新の内容は本画面にて随時ご確認いただけます。",
+        guide_heading: "使い方ガイド",
+        guide_sub: "WAV音声の音の高さを0〜10のスコアで解析する手順",
+        guide_s1_t: "WAVを読み込む",
+        guide_s1_d: "解析したいWAVファイルをドロップ枠に入れると、自動的に全トラックの音高解析と0–10タイムライングラフの作成が始まります。",
+        guide_s2_t: "再生しながら確認",
+        guide_s2_d: "再生ボタンを押すと音声に同期してメーターとグラフの再生ヘッドが動きます。グラフをクリックすると好きな位置へジャンプできます。",
+        guide_s3_t: "範囲調整 & CSV保存",
+        guide_s3_d: "「声」「ピアノ」「自動フィット」プリセットで0と10の基準を調整できます。時系列データはCSVとしてエクスポート可能です。",
+        toast_invalid: "有効なWAVファイル(.wav)を選択してください。",
+        toast_done: "音高解析が完了しました！（有効フレーム: {count}）",
+        toast_csv: "CSVファイルを保存しました！",
+        toast_lang: "言語を日本語に切り替えました。",
+        toast_autofit: "検出された周波数範囲に自動調整しました。"
+      },
+      en: {
+        nav_analyzer: "Analyzer",
+        nav_language: "Language",
+        nav_terms: "Terms of Use",
+        nav_guide: "Guide",
+        local_badge: "100% Client-Side",
+        local_sub: "Audio never leaves your browser",
+        title_analyzer: "WAV Pitch Scale Analyzer (0 – 10)",
+        subtitle_analyzer: "Analyze WAV audio files and visualize pitch height (Hz & Note) on an intuitive 0.0–10.0 scale",
+        title_language: "Language Settings",
+        subtitle_language: "Switch interface language between Japanese and English",
+        title_terms: "Terms of Service",
+        subtitle_terms: "Client-side privacy policy and audio analysis terms",
+        title_guide: "User Guide",
+        subtitle_guide: "How to analyze WAV pitch on a 0–10 scale",
+        upload_heading: "Load WAV Audio File",
+        no_file: "No file selected",
+        drop_title: "Drop a WAV file here, or click to browse",
+        drop_desc: "Automatically analyzes pitch across the full track via Web Audio API",
+        live_meter_heading: "Real-Time Pitch Meter (0 – 10)",
+        status_idle: "Idle",
+        status_analyzing: "Analyzing...",
+        status_ready: "Ready",
+        status_playing: "Playing",
+        label_live_score: "Pitch Score (0–10)",
+        label_live_freq: "Frequency (Hz)",
+        label_live_note: "Detected Note",
+        stat_avg: "Avg Score",
+        stat_max: "Max Score",
+        stat_min: "Min Score",
+        stat_range: "Pitch Range",
+        chart_heading: "Pitch Timeline Chart (0.0 – 10.0)",
+        btn_export_csv: "Export CSV",
+        settings_heading: "0–10 Mapping Range & Scale Settings",
+        preset_voice: "Voice (80–1000Hz)",
+        preset_piano: "Piano (27–4186Hz)",
+        preset_auto: "Auto Fit",
+        label_min_hz: "Score 0 Frequency (Min Hz)",
+        label_max_hz: "Score 10 Frequency (Max Hz)",
+        label_scale_mode: "Scale Mapping Mode",
+        scale_log: "Logarithmic (Log)",
+        scale_linear: "Linear",
+        lang_heading: "Language Settings",
+        lang_sub: "Choose your preferred display language for UI and hover tooltips",
+        terms_heading: "Terms of Service",
+        terms_sub: "Guidelines for safe and fair use of WAV Pitch Scale Analyzer",
+        terms_1_title: "1. 100% Browser Processing & Privacy",
+        terms_1_body: "All uploaded WAV audio files are decoded and analyzed solely inside your browser using the Web Audio API. No audio is ever uploaded to external servers.",
+        terms_2_title: "2. Copyright & Data Ownership",
+        terms_2_body: "All exported CSV data belongs to you. Please analyze only audio files that you own or have permission to process.",
+        terms_3_title: "3. Detection Accuracy & Disclaimer",
+        terms_3_body: "This tool estimates fundamental frequency (F0) using autocorrelation. Polyphonic chords or heavy background noise may reduce pitch tracking accuracy.",
+        terms_4_title: "4. Updates to Terms",
+        terms_4_body: "We may update these terms and application features periodically. Please check this tab for the latest version.",
+        guide_heading: "User Guide",
+        guide_sub: "Analyze pitch height from WAV audio mapped to 0–10",
+        guide_s1_t: "Load a WAV File",
+        guide_s1_d: "Drop a WAV file into the upload zone to automatically run full-track pitch analysis and render the 0–10 timeline chart.",
+        guide_s2_t: "Play & Inspect",
+        guide_s2_d: "Press Play to watch the live meter and chart playhead move in sync with the audio. Click the chart to seek anytime.",
+        guide_s3_t: "Tune Range & Export CSV",
+        guide_s3_d: "Use Voice, Piano, or Auto Fit presets to adjust the 0 and 10 reference bounds. Export the complete timeline as CSV.",
+        toast_invalid: "Please select a valid WAV file (.wav).",
+        toast_done: "Pitch analysis complete! (Valid frames: {count})",
+        toast_csv: "Exported pitch timeline CSV!",
+        toast_lang: "Language switched to English.",
+        toast_autofit: "Auto-fitted mapping range to detected frequencies."
+      }
+    };
+
+    let currentLang = "ja";
+    let currentTab = "analyzer";
+
+    // トースト通知
+    function showToast(message) {
+      const container = document.getElementById("toast-box");
+      const toast = document.createElement("div");
+      toast.className = "glass-panel px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium text-white shadow-xl flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0";
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span><span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => toast.classList.remove("translate-y-2", "opacity-0"));
+      setTimeout(() => {
+        toast.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // ==========================================
+    // 2. 左サイドバー開閉 & タブ背景クロスフェード
+    // ==========================================
+    const sidebar = document.getElementById("sidebar");
+    document.getElementById("sidebar-toggle").addEventListener("click", () => {
+      sidebar.classList.toggle("collapsed");
+      setTimeout(drawPitchChart, 300);
+    });
+
+    const navButtons = document.querySelectorAll(".nav-btn");
+    const tabViews = document.querySelectorAll(".tab-view");
+    const bgLayers = document.querySelectorAll(".bg-layer");
+    const pageTitle = document.getElementById("page-title");
+    const pageSubtitle = document.getElementById("page-subtitle");
+
+    function updateHeaderTitles() {
+      const dict = i18n[currentLang];
+      pageTitle.textContent = dict[`title_${currentTab}`];
+      pageSubtitle.textContent = dict[`subtitle_${currentTab}`];
+    }
+
+    navButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetTab = btn.getAttribute("data-tab");
+        if (targetTab === currentTab) return;
+        currentTab = targetTab;
+
+        navButtons.forEach((b) => {
+          b.classList.remove("active", "bg-white/20", "border-white/30", "shadow-md");
+          b.classList.add("border-transparent");
+        });
+        btn.classList.add("active", "bg-white/20", "border-white/30", "shadow-md");
+        btn.classList.remove("border-transparent");
+
+        tabViews.forEach((v) => v.classList.toggle("active", v.id === `tab-${targetTab}`));
+        bgLayers.forEach((bg) => bg.classList.toggle("active", bg.id === `bg-${targetTab}`));
+        updateHeaderTitles();
+        if (targetTab === "analyzer") setTimeout(drawPitchChart, 50);
+      });
+    });
+
+    // ==========================================
+    // 3. 言語切り替え
+    // ==========================================
+    const langOptions = document.querySelectorAll(".lang-option");
+    const currentLangBadge = document.getElementById("current-lang-badge");
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      const dict = i18n[lang];
+
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (key === "no_file" && currentFileName) return;
+        if (dict[key]) el.textContent = dict[key];
+      });
+
+      updateHeaderTitles();
+      currentLangBadge.textContent = lang === "ja" ? "日本語 (JA)" : "English (EN)";
+
+      langOptions.forEach((card) => {
+        const isSelected = card.getAttribute("data-lang-choice") === lang;
+        card.classList.toggle("border-sky-400/80", isSelected);
+        card.classList.toggle("bg-white/15", isSelected);
+        card.classList.toggle("border-transparent", !isSelected);
+        const check = card.querySelector(".lang-check");
+        if (check) check.style.opacity = isSelected ? "1" : "0";
+      });
+
+      drawPitchChart();
+    }
+
+    langOptions.forEach((card) => {
+      card.addEventListener("click", () => {
+        const chosen = card.getAttribute("data-lang-choice");
+        if (chosen !== currentLang) {
+          applyLanguage(chosen);
+          showToast(i18n[chosen].toast_lang);
+        }
+      });
+    });
+
+    // ==========================================
+    // 4. マウスオーバー用ガラスツールチップ
+    // ==========================================
+    const tooltipEl = document.getElementById("glass-tooltip");
+    let activeTooltipTarget = null;
+
+    function positionTooltip(e) {
+      const offset = 14;
+      const rect = tooltipEl.getBoundingClientRect();
+      let left = e.clientX + offset;
+      let top = e.clientY + offset;
+      if (left + rect.width > window.innerWidth - 12) left = e.clientX - rect.width - offset;
+      if (top + rect.height > window.innerHeight - 12) top = e.clientY - rect.height - offset;
+      tooltipEl.style.left = `${Math.max(12, left)}px`;
+      tooltipEl.style.top = `${Math.max(12, top)}px`;
+    }
+
+    document.addEventListener("mouseover", (e) => {
+      const target = e.target.closest("[data-tooltip-ja]");
+      if (!target) return;
+      activeTooltipTarget = target;
+      const text = currentLang === "ja"
+        ? target.getAttribute("data-tooltip-ja")
+        : target.getAttribute("data-tooltip-en");
+      if (text) {
+        tooltipEl.textContent = text;
+        tooltipEl.classList.add("visible");
+        positionTooltip(e);
+      }
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (activeTooltipTarget && tooltipEl.classList.contains("visible")) positionTooltip(e);
+    });
+
+    document.addEventListener("mouseout", (e) => {
+      if (!activeTooltipTarget) return;
+      const related = e.relatedTarget;
+      if (!related || !activeTooltipTarget.contains(related)) {
+        tooltipEl.classList.remove("visible");
+        activeTooltipTarget = null;
+      }
+    });
+
+    // ==========================================
+    // 5. WAV音声解析・自己相関ピッチ検出エンジン
+    // ==========================================
+    const wavUpload = document.getElementById("wav-upload");
+    const dropZone = document.getElementById("drop-zone");
+    const audioFileBadge = document.getElementById("audio-file-badge");
+    const detectStatusBadge = document.getElementById("detect-status-badge");
+
+    const btnPlayPause = document.getElementById("btn-play-pause");
+    const playIcon = document.getElementById("play-icon");
+    const btnStop = document.getElementById("btn-stop");
+    const seekSlider = document.getElementById("seek-slider");
+    const volumeSlider = document.getElementById("volume-slider");
+    const timeCurrentEl = document.getElementById("time-current");
+    const timeTotalEl = document.getElementById("time-total");
+
+    const liveScoreEl = document.getElementById("live-score");
+    const liveFreqEl = document.getElementById("live-freq");
+    const liveNoteEl = document.getElementById("live-note");
+    const pitchMeterFill = document.getElementById("pitch-meter-fill");
+
+    const statAvgEl = document.getElementById("stat-avg");
+    const statMaxEl = document.getElementById("stat-max");
+    const statMinEl = document.getElementById("stat-min");
+    const statRangeEl = document.getElementById("stat-range");
+
+    const inputMinHz = document.getElementById("input-min-hz");
+    const inputMaxHz = document.getElementById("input-max-hz");
+    const valMinHz = document.getElementById("val-min-hz");
+    const valMaxHz = document.getElementById("val-max-hz");
+    const btnExportCsv = document.getElementById("btn-export-csv");
+    const chartCanvas = document.getElementById("pitch-chart");
+
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    let audioEl = new Audio();
+    let audioObjectUrl = null;
+    let currentFileName = "";
+    let durationSec = 0;
+    let timelineData = []; // { time, freq, note, score }
+    let minHz = 80;
+    let maxHz = 1000;
+    let scaleMode = "log"; // "log" | "linear"
+    let rafId = null;
+
+    // 周波数 -> 音名変換 (例: 440Hz -> A4)
+    function freqToNote(freq) {
+      if (!freq || freq <= 0) return "--";
+      const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+      const note = NOTE_NAMES[((midi % 12) + 12) % 12];
+      const octave = Math.floor(midi / 12) - 1;
+      return `${note}${octave}`;
+    }
+
+    // 周波数 -> 0.0 〜 10.0 スコア変換
+    function freqToScore(freq) {
+      if (!freq || freq <= 0) return null;
+      const safeMin = Math.max(20, minHz);
+      const safeMax = Math.max(safeMin + 10, maxHz);
+      let norm = 0;
+      if (scaleMode === "log") {
+        norm = (Math.log(freq) - Math.log(safeMin)) / (Math.log(safeMax) - Math.log(safeMin));
+      } else {
+        norm = (freq - safeMin) / (safeMax - safeMin);
+      }
+      return Math.max(0, Math.min(10, norm * 10));
+    }
+
+    // 自己相関法（Autocorrelation）による基本周波数(F0)検出
+    function autoCorrelate(buf, sampleRate) {
+      const size = buf.length;
+      let rms = 0;
+      for (let i = 0; i < size; i++) {
+        rms += buf[i] * buf[i];
+      }
+      rms = Math.sqrt(rms / size);
+      if (rms < 0.012) return -1; // 無音・極小音量はスキップ
+
+      // 前後の小さなノイズ領域をトリム
+      let r1 = 0, r2 = size - 1, thres = 0.2;
+      for (let i = 0; i < size / 2; i++) {
+        if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      }
+      for (let i = 1; i < size / 2; i++) {
+        if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+      }
+
+      const trimmed = buf.slice(r1, r2);
+      const len = trimmed.length;
+      if (len < 64) return -1;
+
+      const c = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        let sum = 0;
+        for (let j = 0; j < len - i; j++) {
+          sum += trimmed[j] * trimmed[j + i];
+        }
+        c[i] = sum;
+      }
+
+      let d = 0;
+      while (d < len - 1 && c[d] > c[d + 1]) d++;
+
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < len; i++) {
+        if (c[i] > maxval) {
+          maxval = c[i];
+          maxpos = i;
+        }
+      }
+
+      if (maxpos <= 0 || maxpos >= len - 1) return -1;
+
+      // 放物線補間でピーク位置を高精度化
+      const x1 = c[maxpos - 1], x2 = c[maxpos], x3 = c[maxpos + 1];
+      const a = (x1 + x3 - 2 * x2) / 2;
+      const b = (x3 - x1) / 2;
+      let T0 = maxpos;
+      if (a) T0 = maxpos - b / (2 * a);
+
+      const freq = sampleRate / T0;
+      if (freq < 25 || freq > 4500) return -1;
+      return freq;
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "0:00.0";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const ds = Math.floor((sec % 1) * 10);
+      return `${m}:${String(s).padStart(2, "0")}.${ds}`;
+    }
+
+    // 現在のminHz/maxHz/scaleModeで全フレームのスコアと統計を再計算
+    function recalculateScoresAndStats() {
+      let sum = 0, count = 0;
+      let minS = Infinity, maxS = -Infinity;
+      let minF = Infinity, maxF = -Infinity;
+
+      timelineData.forEach((pt) => {
+        if (pt.freq > 0) {
+          pt.score = freqToScore(pt.freq);
+          sum += pt.score;
+          count++;
+          if (pt.score < minS) minS = pt.score;
+          if (pt.score > maxS) maxS = pt.score;
+          if (pt.freq < minF) minF = pt.freq;
+          if (pt.freq > maxF) maxF = pt.freq;
+        } else {
+          pt.score = null;
+        }
+      });
+
+      if (count > 0) {
+        statAvgEl.textContent = (sum / count).toFixed(2);
+        statMaxEl.textContent = maxS.toFixed(2);
+        statMinEl.textContent = minS.toFixed(2);
+        statRangeEl.textContent = `${Math.round(minF)}–${Math.round(maxF)} Hz`;
+        btnExportCsv.disabled = false;
+      } else {
+        statAvgEl.textContent = "--";
+        statMaxEl.textContent = "--";
+        statMinEl.textContent = "--";
+        statRangeEl.textContent = "--";
+        btnExportCsv.disabled = true;
+      }
+
+      drawPitchChart();
+    }
+
+    // WAVファイルのデコード＆オフライン全トラック解析
+    async function loadWavFile(file) {
+      if (!file || (!file.type.includes("wav") && !file.name.toLowerCase().endsWith(".wav"))) {
+        showToast(i18n[currentLang].toast_invalid);
+        return;
+      }
+
+      currentFileName = file.name;
+      audioFileBadge.textContent = file.name;
+      detectStatusBadge.textContent = i18n[currentLang].status_analyzing;
+
+      // Audio要素のセットアップ
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+      audioObjectUrl = URL.createObjectURL(file);
+      audioEl.src = audioObjectUrl;
+      audioEl.volume = Number(volumeSlider.value);
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+
+        durationSec = audioBuffer.duration;
+        timeTotalEl.textContent = formatTime(durationSec);
+        timeCurrentEl.textContent = "0:00.0";
+        seekSlider.disabled = false;
+        seekSlider.max = durationSec;
+        seekSlider.value = 0;
+        btnPlayPause.disabled = false;
+        btnStop.disabled = false;
+
+        // チャンネルデータをモノラルに統合
+        const sampleRate = audioBuffer.sampleRate;
+        const rawData = audioBuffer.getChannelData(0);
+        const windowSize = 2048;
+        const hopSize = Math.max(512, Math.floor(sampleRate * 0.05)); // 約50ms間隔で解析
+
+        timelineData = [];
+        let validCount = 0;
+
+        for (let offset = 0; offset + windowSize <= rawData.length; offset += hopSize) {
+          const slice = rawData.subarray(offset, offset + windowSize);
+          const time = offset / sampleRate;
+          const freq = autoCorrelate(slice, sampleRate);
+          if (freq > 0) validCount++;
+          timelineData.push({
+            time,
+            freq: freq > 0 ? freq : 0,
+            note: freq > 0 ? freqToNote(freq) : "",
+            score: null
+          });
+        }
+
+        await audioCtx.close();
+
+        recalculateScoresAndStats();
+        detectStatusBadge.textContent = i18n[currentLang].status_ready;
+        showToast(i18n[currentLang].toast_done.replace("{count}", validCount));
+      } catch (err) {
+        console.error("WAV decode error:", err);
+        detectStatusBadge.textContent = i18n[currentLang].status_idle;
+        showToast(i18n[currentLang].toast_invalid);
+      }
+    }
+
+    // タイムライングラフ (Canvas) 描画
+    function drawPitchChart() {
+      const parent = chartCanvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(100, parent.clientWidth - 16);
+      const h = Math.max(100, parent.clientHeight - 16);
+      chartCanvas.width = w * dpr;
+      chartCanvas.height = h * dpr;
+      const ctx = chartCanvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      ctx.clearRect(0, 0, w, h);
+
+      const padLeft = 34;
+      const padRight = 14;
+      const padTop = 14;
+      const padBottom = 24;
+      const plotW = w - padLeft - padRight;
+      const plotH = h - padTop - padBottom;
+
+      // 水平グリッド線 (0〜10)
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 10; i += 2) {
+        const y = padTop + plotH - (i / 10) * plotH;
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillText(String(i), padLeft - 8, y);
+      }
+
+      if (timelineData.length === 0 || durationSec <= 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.textAlign = 'center';
+        ctx.font = '13px Inter, "Noto Sans JP", sans-serif';
+        const msg = currentLang === "ja"
+          ? "WAVファイルを読み込むと0〜10の音高タイムラインが表示されます"
+          : "Load a WAV file to visualize the 0–10 pitch timeline";
+        ctx.fillText(msg, padLeft + plotW / 2, padTop + plotH / 2);
+        return;
+      }
+
+      // グラデーションライン描画
+      const grad = ctx.createLinearGradient(0, padTop + plotH, 0, padTop);
+      grad.addColorStop(0, "#38bdf8");
+      grad.addColorStop(0.5, "#818cf8");
+      grad.addColorStop(1, "#f472b6");
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+
+      let drawing = false;
+      for (let i = 0; i < timelineData.length; i++) {
+        const pt = timelineData[i];
+        if (pt.score === null) {
+          drawing = false;
+          continue;
+        }
+        const x = padLeft + (pt.time / durationSec) * plotW;
+        const y = padTop + plotH - (pt.score / 10) * plotH;
+        if (!drawing) {
+          ctx.moveTo(x, y);
+          drawing = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+
+      // 再生ヘッド（Playhead）描画
+      const curTime = audioEl.currentTime || 0;
+      const playX = padLeft + Math.min(1, curTime / durationSec) * plotW;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(playX, padTop);
+      ctx.lineTo(playX, padTop + plotH);
+      ctx.stroke();
+
+      // 時間軸ラベル
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.textAlign = "left";
+      ctx.fillText("0:00", padLeft, h - 8);
+      ctx.textAlign = "right";
+      ctx.fillText(formatTime(durationSec), padLeft + plotW, h - 8);
+    }
+
+    // ライブ表示更新ループ
+    function updateLiveReadout(timeSec) {
+      timeCurrentEl.textContent = formatTime(timeSec);
+      seekSlider.value = timeSec;
+
+      if (timelineData.length > 0 && durationSec > 0) {
+        const idx = Math.min(
+          timelineData.length - 1,
+          Math.max(0, Math.round((timeSec / durationSec) * (timelineData.length - 1)))
+        );
+        const pt = timelineData[idx];
+        if (pt && pt.score !== null) {
+          liveScoreEl.textContent = pt.score.toFixed(1);
+          liveFreqEl.innerHTML = `${Math.round(pt.freq)} <span class="text-sm font-normal text-white/60">Hz</span>`;
+          liveNoteEl.textContent = pt.note;
+          pitchMeterFill.style.width = `${(pt.score / 10) * 100}%`;
+        } else {
+          liveScoreEl.textContent = "--";
+          liveFreqEl.innerHTML = `-- <span class="text-sm font-normal text-white/60">Hz</span>`;
+          liveNoteEl.textContent = "--";
+          pitchMeterFill.style.width = "0%";
+        }
+      }
+      drawPitchChart();
+    }
+
+    function tick() {
+      if (!audioEl.paused && !audioEl.ended) {
+        updateLiveReadout(audioEl.currentTime);
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    // プレイヤーボタンイベント
+    btnPlayPause.addEventListener("click", () => {
+      if (!audioEl.src) return;
+      if (audioEl.paused) {
+        audioEl.play();
+        playIcon.setAttribute("data-lucide", "pause");
+        detectStatusBadge.textContent = i18n[currentLang].status_playing;
+        rafId = requestAnimationFrame(tick);
+      } else {
+        audioEl.pause();
+        playIcon.setAttribute("data-lucide", "play");
+        detectStatusBadge.textContent = i18n[currentLang].status_ready;
+        cancelAnimationFrame(rafId);
+      }
+      lucide.createIcons();
+    });
+
+    btnStop.addEventListener("click", () => {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+      playIcon.setAttribute("data-lucide", "play");
+      detectStatusBadge.textContent = i18n[currentLang].status_ready;
+      cancelAnimationFrame(rafId);
+      updateLiveReadout(0);
+      lucide.createIcons();
+    });
+
+    audioEl.addEventListener("ended", () => {
+      playIcon.setAttribute("data-lucide", "play");
+      detectStatusBadge.textContent = i18n[currentLang].status_ready;
+      cancelAnimationFrame(rafId);
+      lucide.createIcons();
+    });
+
+    seekSlider.addEventListener("input", () => {
+      const t = Number(seekSlider.value);
+      audioEl.currentTime = t;
+      updateLiveReadout(t);
+    });
+
+    volumeSlider.addEventListener("input", () => {
+      audioEl.volume = Number(volumeSlider.value);
+    });
+
+    // グラフクリックでシーク
+    chartCanvas.addEventListener("click", (e) => {
+      if (timelineData.length === 0 || durationSec <= 0) return;
+      const rect = chartCanvas.getBoundingClientRect();
+      const padLeft = 34;
+      const padRight = 14;
+      const plotW = rect.width - padLeft - padRight;
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - padLeft) / plotW));
+      const targetTime = ratio * durationSec;
+      audioEl.currentTime = targetTime;
+      updateLiveReadout(targetTime);
+    });
+
+    // ファイル選択 & ドラッグ＆ドロップ
+    wavUpload.addEventListener("change", (e) => {
+      if (e.target.files[0]) loadWavFile(e.target.files[0]);
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("border-sky-400", "bg-white/20", "scale-[1.01]");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("border-sky-400", "bg-white/20", "scale-[1.01]");
+      });
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      if (e.dataTransfer.files[0]) loadWavFile(e.dataTransfer.files[0]);
+    });
+
+    // 周波数範囲スライダー & スケールモード
+    inputMinHz.addEventListener("input", () => {
+      minHz = Number(inputMinHz.value);
+      valMinHz.textContent = `${minHz} Hz`;
+      recalculateScoresAndStats();
+      updateLiveReadout(audioEl.currentTime || 0);
+    });
+
+    inputMaxHz.addEventListener("input", () => {
+      maxHz = Number(inputMaxHz.value);
+      valMaxHz.textContent = `${maxHz} Hz`;
+      recalculateScoresAndStats();
+      updateLiveReadout(audioEl.currentTime || 0);
+    });
+
+    document.querySelectorAll(".scale-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        scaleMode = btn.getAttribute("data-scale");
+        document.querySelectorAll(".scale-mode-btn").forEach((b) => {
+          const active = b === btn;
+          b.className = `scale-mode-btn py-2 rounded-xl text-xs cursor-pointer transition-all ${
+            active
+              ? "active font-semibold bg-white/25 border border-white/35 text-white"
+              : "font-medium bg-white/5 border border-transparent text-white/75 hover:bg-white/15"
+          }`;
+        });
+        recalculateScoresAndStats();
+        updateLiveReadout(audioEl.currentTime || 0);
+      });
+    });
+
+    // プリセットボタン
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = btn.getAttribute("data-preset");
+        if (preset === "voice") {
+          minHz = 80; maxHz = 1000;
+        } else if (preset === "piano") {
+          minHz = 27; maxHz = 4186;
+        } else if (preset === "auto") {
+          const freqs = timelineData.filter((p) => p.freq > 0).map((p) => p.freq);
+          if (freqs.length === 0) return;
+          minHz = Math.max(20, Math.floor(Math.min(...freqs) * 0.95));
+          maxHz = Math.min(4500, Math.ceil(Math.max(...freqs) * 1.05));
+          showToast(i18n[currentLang].toast_autofit);
+        }
+        inputMinHz.value = Math.min(500, Math.max(20, minHz));
+        inputMaxHz.value = Math.min(4500, Math.max(300, maxHz));
+        valMinHz.textContent = `${minHz} Hz`;
+        valMaxHz.textContent = `${maxHz} Hz`;
+        recalculateScoresAndStats();
+        updateLiveReadout(audioEl.currentTime || 0);
+      });
+    });
+
+    // CSVエクスポート
+    btnExportCsv.addEventListener("click", () => {
+      if (timelineData.length === 0) return;
+      const rows = ["time_sec,frequency_hz,note,score_0_to_10"];
+      timelineData.forEach((pt) => {
+        const f = pt.freq > 0 ? pt.freq.toFixed(2) : "";
+        const s = pt.score !== null ? pt.score.toFixed(3) : "";
+        rows.push(`${pt.time.toFixed(3)},${f},${pt.note},${s}`);
+      });
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const base = currentFileName ? currentFileName.replace(/\.wav$/i, "") : "pitch_analysis";
+      link.href = url;
+      link.download = `${base}_pitch_0_10.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast(i18n[currentLang].toast_csv);
+    });
+
+    // リサイズ時にグラフ再描画
+    window.addEventListener("resize", drawPitchChart);
+
+    // 初期グラフ描画
+    drawPitchChart();
+  </script>
+</body>
+</html>
