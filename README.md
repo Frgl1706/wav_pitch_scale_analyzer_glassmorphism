@@ -1,0 +1,2 @@
+# wav_pitch_scale_analyzer_glassmorphism
+wavファイルの音程を0から10で評価します
