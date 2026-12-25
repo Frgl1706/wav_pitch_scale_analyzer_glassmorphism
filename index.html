@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Raster-to-SVG tracing -->
+  <script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.min.js"></script>
 
   <style>
     :root {
@@ -216,6 +218,10 @@
   <div id="bg-language" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=2000&q=80');"></div>
   <div id="bg-terms" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=80');"></div>
   <div id="bg-guide" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-audio-convert" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-image-convert" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1545235617-9465d2a55698?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-image-svg" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=2000&q=80');"></div>
+  <div id="bg-utau" class="bg-layer" style="background-image: url('https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=2000&q=80');"></div>
   <div class="bg-overlay"></div>
 
   <!-- マウスオーバー解説ツールチップ -->
@@ -255,7 +261,7 @@
         </div>
 
         <!-- ナビゲーションメニュー -->
-        <nav class="flex flex-col gap-2" aria-label="Main Navigation">
+        <nav class="flex flex-col gap-2 max-h-[calc(100vh-190px)] overflow-y-auto pr-1" aria-label="Main Navigation">
           <button
             type="button"
             data-tab="analyzer"
@@ -298,6 +304,34 @@
           >
             <i data-lucide="help-circle" class="w-5 h-5 shrink-0 text-purple-300"></i>
             <span class="sidebar-label font-medium text-sm" data-i18n="nav_guide">使い方</span>
+          </button>
+          <button type="button" data-tab="audio-convert"
+            data-tooltip-ja="MP3・OGG・M4AなどをWAVに変換します"
+            data-tooltip-en="Convert MP3, OGG, M4A and other supported audio to WAV"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left">
+            <i data-lucide="file-audio" class="w-5 h-5 shrink-0 text-cyan-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_audio_convert">音声変換</span>
+          </button>
+          <button type="button" data-tab="image-convert"
+            data-tooltip-ja="WEBPなどの画像をPNG・JPGに変換します"
+            data-tooltip-en="Convert WEBP and other supported images to PNG or JPG"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left">
+            <i data-lucide="images" class="w-5 h-5 shrink-0 text-emerald-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_image_convert">画像変換</span>
+          </button>
+          <button type="button" data-tab="image-svg"
+            data-tooltip-ja="ラスター画像を輪郭トレースしてSVGに変換します"
+            data-tooltip-en="Trace raster images and convert them to SVG paths"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left">
+            <i data-lucide="scan-line" class="w-5 h-5 shrink-0 text-amber-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_image_svg">画像→SVG</span>
+          </button>
+          <button type="button" data-tab="utau"
+            data-tooltip-ja="音高CSVとUTAU音源・oto.iniから歌唱WAVを生成します"
+            data-tooltip-en="Generate a singing WAV from pitch CSV, UTAU samples and oto.ini"
+            class="nav-btn flex items-center gap-3.5 px-3.5 py-3 rounded-2xl hover:bg-white/15 border border-transparent transition-all cursor-pointer text-left">
+            <i data-lucide="mic-2" class="w-5 h-5 shrink-0 text-pink-300"></i>
+            <span class="sidebar-label font-medium text-sm" data-i18n="nav_utau">UTAU歌唱生成</span>
           </button>
         </nav>
       </div>
@@ -598,6 +632,249 @@
       </section>
 
       <!-- ==================================================== -->
+      <!-- タブ2: 音声ファイル変換 (Audio to WAV) -->
+      <!-- ==================================================== -->
+      <section id="tab-audio-convert" class="tab-view">
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-4xl flex flex-col gap-5">
+          <div class="flex items-center gap-3 border-b border-white/15 pb-4">
+            <div class="w-11 h-11 rounded-2xl bg-cyan-400/20 border border-cyan-300/30 flex items-center justify-center">
+              <i data-lucide="file-audio" class="w-5 h-5 text-cyan-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="audio_convert_heading">音声ファイル → WAV変換</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="audio_convert_sub">MP3・OGG・M4Aなどをブラウザ内でWAVへ変換します。</p>
+            </div>
+          </div>
+          <label for="audio-convert-input" class="glass-card-inner rounded-2xl border-2 border-dashed border-white/25 hover:bg-white/10 p-7 flex flex-col items-center text-center cursor-pointer transition-all">
+            <i data-lucide="upload-cloud" class="w-9 h-9 text-cyan-300 mb-3"></i>
+            <span class="font-semibold text-sm" data-i18n="audio_convert_pick">変換する音声ファイルを選択</span>
+            <span class="text-xs text-white/60 mt-1" data-i18n="audio_convert_formats">対応形式はブラウザのデコーダーに依存します（MP3 / OGG / M4A / AAC / FLACなど）。</span>
+            <input type="file" id="audio-convert-input" accept="audio/*,.m4a,.aac,.flac,.ogg,.mp3" class="hidden" />
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-4">
+              <label for="audio-output-rate" class="text-xs text-white/75 block mb-2" data-i18n="audio_output_rate">出力サンプリング周波数</label>
+              <select id="audio-output-rate" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="22050">22,050 Hz</option>
+                <option value="44100" selected>44,100 Hz</option>
+                <option value="48000">48,000 Hz</option>
+                <option value="96000">96,000 Hz</option>
+              </select>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-4">
+              <label for="audio-output-channels" class="text-xs text-white/75 block mb-2" data-i18n="audio_output_channels">出力チャンネル</label>
+              <select id="audio-output-channels" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="preserve" selected>元音源を維持（最大ステレオ）</option>
+                <option value="mono">モノラルに変換</option>
+              </select>
+            </div>
+          </div>
+          <div class="glass-card-inner rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p id="audio-convert-filename" class="text-sm font-semibold truncate">ファイル未選択</p>
+              <p id="audio-convert-status" class="text-xs text-white/60 mt-1" aria-live="polite">音声ファイルを選択してください。</p>
+            </div>
+            <button id="btn-audio-convert" type="button" disabled class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold shadow-lg hover:brightness-110 transition-all">
+              <i data-lucide="refresh-cw" class="w-4 h-4 inline mr-1"></i><span data-i18n="btn_audio_convert">WAVに変換</span>
+            </button>
+          </div>
+          <a id="audio-convert-download" class="hidden px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-300/30 text-emerald-100 text-sm font-semibold text-center" download>
+            <i data-lucide="download" class="w-4 h-4 inline mr-1"></i><span data-i18n="download_wav">変換したWAVを保存</span>
+          </a>
+          <p class="text-[11px] text-white/55 leading-relaxed" data-i18n="audio_convert_note">音声のデコードとWAV生成はブラウザ内で行います。読み込める形式はChromeなど各ブラウザが対応する音声コーデックに依存します。DRM付き音源などは変換できません。</p>
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
+      <!-- タブ3: 画像ファイル変換 (Image Conversion) -->
+      <!-- ==================================================== -->
+      <section id="tab-image-convert" class="tab-view">
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-4xl flex flex-col gap-5">
+          <div class="flex items-center gap-3 border-b border-white/15 pb-4">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-400/20 border border-emerald-300/30 flex items-center justify-center">
+              <i data-lucide="images" class="w-5 h-5 text-emerald-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="image_convert_heading">画像ファイル変換</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="image_convert_sub">WEBP・BMP・GIFなどの画像をPNGまたはJPGに変換します。</p>
+            </div>
+          </div>
+          <label for="image-convert-input" class="glass-card-inner rounded-2xl border-2 border-dashed border-white/25 hover:bg-white/10 p-7 flex flex-col items-center text-center cursor-pointer transition-all">
+            <i data-lucide="image-plus" class="w-9 h-9 text-emerald-300 mb-3"></i>
+            <span class="font-semibold text-sm" data-i18n="image_convert_pick">変換する画像を選択</span>
+            <span class="text-xs text-white/60 mt-1" data-i18n="image_convert_formats">PNG / JPG / WEBP / GIF / BMP / AVIF / SVGなど（ブラウザ対応形式）</span>
+            <input type="file" id="image-convert-input" accept="image/*,.webp,.avif,.bmp,.tif,.tiff,.svg" class="hidden" />
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-4">
+              <label for="image-output-format" class="text-xs text-white/75 block mb-2" data-i18n="image_output_format">出力形式</label>
+              <select id="image-output-format" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="png">PNG（透過維持）</option>
+                <option value="jpeg">JPG（背景は白）</option>
+              </select>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-4">
+              <div class="flex justify-between text-xs text-white/75 mb-2"><label for="image-output-quality" data-i18n="jpg_quality">JPG品質</label><span id="image-output-quality-value" class="font-mono">92%</span></div>
+              <input type="range" id="image-output-quality" min="40" max="100" value="92" step="1" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-3 min-h-40 flex items-center justify-center">
+              <img id="image-convert-preview" alt="変換元画像プレビュー" class="max-h-64 max-w-full object-contain rounded-xl hidden" />
+              <span id="image-convert-placeholder" class="text-xs text-white/45">変換元プレビュー</span>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-3 min-h-40 flex flex-col items-center justify-center gap-2">
+              <img id="image-convert-result-preview" alt="変換後画像プレビュー" class="max-h-64 max-w-full object-contain rounded-xl hidden" />
+              <span id="image-convert-result-placeholder" class="text-xs text-white/45">変換結果プレビュー</span>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p id="image-convert-status" class="text-xs text-white/65" aria-live="polite">画像ファイルを選択してください。</p>
+            <button id="btn-image-convert" type="button" disabled class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold shadow-lg hover:brightness-110 transition-all">
+              <i data-lucide="refresh-cw" class="w-4 h-4 inline mr-1"></i><span data-i18n="btn_image_convert">画像を変換</span>
+            </button>
+          </div>
+          <a id="image-convert-download" class="hidden px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-300/30 text-emerald-100 text-sm font-semibold text-center" download>
+            <i data-lucide="download" class="w-4 h-4 inline mr-1"></i><span data-i18n="download_image">変換した画像を保存</span>
+          </a>
+          <p class="text-[11px] text-white/55 leading-relaxed" data-i18n="image_convert_note">GIFなどのアニメーション画像は先頭フレームのみ変換します。読み込み可能な形式はブラウザの画像デコーダーに依存します。</p>
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
+      <!-- タブ4: 画像からSVG (Raster Tracing) -->
+      <!-- ==================================================== -->
+      <section id="tab-image-svg" class="tab-view">
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-5xl flex flex-col gap-5">
+          <div class="flex items-center gap-3 border-b border-white/15 pb-4">
+            <div class="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center">
+              <i data-lucide="scan-line" class="w-5 h-5 text-amber-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="image_svg_heading">画像 → SVGトレース</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="image_svg_sub">ラスター画像の色領域と輪郭を抽出し、SVGパスに変換します。</p>
+            </div>
+          </div>
+          <label for="image-svg-input" class="glass-card-inner rounded-2xl border-2 border-dashed border-white/25 hover:bg-white/10 p-7 flex flex-col items-center text-center cursor-pointer transition-all">
+            <i data-lucide="file-image" class="w-9 h-9 text-amber-300 mb-3"></i>
+            <span class="font-semibold text-sm" data-i18n="image_svg_pick">SVG化する画像を選択</span>
+            <span class="text-xs text-white/60 mt-1">PNG / JPG / WEBP / BMP / GIFなど</span>
+            <input type="file" id="image-svg-input" accept="image/*,.webp,.bmp,.gif,.avif" class="hidden" />
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-4">
+              <div class="flex justify-between text-xs text-white/75 mb-2"><label for="svg-colors" data-i18n="svg_colors">色数（少ないほど単純化）</label><span id="svg-colors-value" class="font-mono">16</span></div>
+              <input type="range" id="svg-colors" min="2" max="64" value="16" step="1" />
+            </div>
+            <div class="glass-card-inner rounded-2xl p-4">
+              <label for="svg-preset" class="text-xs text-white/75 block mb-2" data-i18n="svg_preset">トレーススタイル</label>
+              <select id="svg-preset" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="posterized2">Posterized（標準）</option>
+                <option value="posterized1">Posterized（シンプル）</option>
+                <option value="detailed">Detailed（細密）</option>
+                <option value="curvy">Curvy（曲線重視）</option>
+                <option value="sharp">Sharp（輪郭重視）</option>
+                <option value="grayscale">Grayscale（白黒）</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-3 min-h-48 flex items-center justify-center">
+              <img id="image-svg-source-preview" alt="元画像" class="max-h-72 max-w-full object-contain rounded-xl hidden" />
+              <span id="image-svg-source-placeholder" class="text-xs text-white/45">元画像プレビュー</span>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-3 min-h-48 flex items-center justify-center bg-white/90">
+              <img id="image-svg-result-preview" alt="SVGトレース結果" class="max-h-72 max-w-full object-contain hidden" />
+              <span id="image-svg-result-placeholder" class="text-xs text-slate-600">SVGプレビュー</span>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p id="image-svg-status" class="text-xs text-white/65" aria-live="polite">画像を選択してください。</p>
+            <button id="btn-image-svg" type="button" disabled class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold shadow-lg hover:brightness-110 transition-all">
+              <i data-lucide="wand-sparkles" class="w-4 h-4 inline mr-1"></i><span data-i18n="btn_image_svg">SVGに変換</span>
+            </button>
+          </div>
+          <a id="image-svg-download" class="hidden px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-300/30 text-emerald-100 text-sm font-semibold text-center" download>
+            <i data-lucide="download" class="w-4 h-4 inline mr-1"></i><span data-i18n="download_svg">SVGファイルを保存</span>
+          </a>
+          <p class="text-[11px] text-white/55 leading-relaxed" data-i18n="image_svg_note">この機能は画像トレースです。写真を完全な編集可能イラストへ復元するものではなく、色面をパスへ近似します。高解像度画像や色数の多い画像では処理に時間がかかり、SVGも大きくなります。</p>
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
+      <!-- タブ5: UTAU歌唱WAV生成 -->
+      <!-- ==================================================== -->
+      <section id="tab-utau" class="tab-view">
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-5xl flex flex-col gap-5">
+          <div class="flex items-center gap-3 border-b border-white/15 pb-4">
+            <div class="w-11 h-11 rounded-2xl bg-pink-400/20 border border-pink-300/30 flex items-center justify-center">
+              <i data-lucide="mic-2" class="w-5 h-5 text-pink-300"></i>
+            </div>
+            <div>
+              <h3 class="text-xl font-bold" data-i18n="utau_heading">音高CSV + UTAU音源 → 歌唱WAV</h3>
+              <p class="text-xs sm:text-sm text-white/70" data-i18n="utau_sub">解析CSVの音程に合わせ、oto.iniで指定された音源サンプルを並べて歌唱音声を生成します。</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-4 flex flex-col gap-2">
+              <div class="flex items-center gap-2"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-300"></i><span class="text-sm font-semibold" data-i18n="utau_csv_label">① 音高解析CSV</span></div>
+              <input type="file" id="utau-csv-input" accept=".csv,text/csv" class="block w-full text-xs text-white/80 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/25 file:px-3 file:py-2 file:text-white" />
+              <p id="utau-csv-status" class="text-[11px] text-white/55">time_sec / frequency_hz列を含むCSVを選択してください。</p>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-4 flex flex-col gap-2">
+              <div class="flex items-center gap-2"><i data-lucide="file-audio" class="w-4 h-4 text-emerald-300"></i><span class="text-sm font-semibold" data-i18n="utau_bank_label">② UTAU音源WAV</span></div>
+              <input type="file" id="utau-wav-input" accept=".wav,audio/wav,audio/x-wav" multiple class="block w-full text-xs text-white/80 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-500/25 file:px-3 file:py-2 file:text-white" />
+              <input type="file" id="utau-folder-input" accept=".wav,.ini,audio/wav" webkitdirectory directory multiple class="block w-full text-xs text-white/80 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" />
+              <p id="utau-wav-status" class="text-[11px] text-white/55">複数WAV、または音源フォルダを選択できます。</p>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-4 flex flex-col gap-2 md:col-span-2">
+              <div class="flex items-center gap-2"><i data-lucide="file-cog" class="w-4 h-4 text-amber-300"></i><span class="text-sm font-semibold" data-i18n="utau_oto_label">③ oto.ini（原音設定）</span></div>
+              <input type="file" id="utau-oto-input" accept=".ini,text/plain" class="block w-full text-xs text-white/80 file:mr-3 file:rounded-lg file:border-0 file:bg-amber-500/25 file:px-3 file:py-2 file:text-white" />
+              <p id="utau-oto-status" class="text-[11px] text-white/55">Shift-JIS / UTF-8のoto.iniに対応します。音源フォルダから自動検出することもできます。</p>
+            </div>
+          </div>
+          <div class="glass-card-inner rounded-2xl p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2"><label for="utau-lyrics" class="text-sm font-semibold" data-i18n="utau_lyrics_label">④ 歌詞・エイリアス列</label><span class="text-[10px] text-white/50">CV / alias sequence</span></div>
+            <textarea id="utau-lyrics" rows="3" class="w-full bg-slate-950/50 border border-white/15 rounded-xl p-3 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-pink-300/60" placeholder="例：こんにちは / または あ い う え お">あ い う え お</textarea>
+            <p class="text-[11px] text-white/55 leading-relaxed" data-i18n="utau_lyrics_note">日本語の歌詞はモーラ単位に分割します。空白区切りでCVエイリアスを指定できます。VCV等の空白を含むエイリアスは「- あ | あ い | い」のように | で区切ってください。</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-card-inner rounded-2xl p-4">
+              <label for="utau-source-midi" class="text-xs text-white/75 block mb-2" data-i18n="utau_source_pitch">音源サンプルの基準音（MIDIノート番号）</label>
+              <div class="flex items-center gap-3"><input id="utau-source-midi" type="number" min="24" max="96" value="60" class="w-24 bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white" /><span id="utau-source-note-label" class="text-xs text-white/65">60 = C4</span></div>
+            </div>
+            <div class="glass-card-inner rounded-2xl p-4">
+              <label for="utau-output-rate" class="text-xs text-white/75 block mb-2" data-i18n="utau_sample_rate">出力サンプリング周波数</label>
+              <select id="utau-output-rate" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="44100" selected>44,100 Hz</option><option value="48000">48,000 Hz</option>
+              </select>
+            </div>
+          </div>
+          <div class="glass-card-inner rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0"><p class="text-sm font-semibold" data-i18n="utau_ready_title">生成準備状況</p><p id="utau-status" class="text-xs text-white/60 mt-1" aria-live="polite">CSV・音源WAV・oto.iniを読み込んでください。</p></div>
+            <button id="btn-utau-generate" type="button" disabled class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-violet-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-semibold shadow-lg hover:brightness-110 transition-all">
+              <i data-lucide="audio-lines" class="w-4 h-4 inline mr-1"></i><span data-i18n="btn_utau_generate">歌唱WAVを生成</span>
+            </button>
+          </div>
+          <div id="utau-progress-wrap" class="hidden h-2 rounded-full bg-slate-950/60 border border-white/10 overflow-hidden"><div id="utau-progress" class="h-full w-0 bg-gradient-to-r from-pink-400 to-violet-400 transition-all"></div></div>
+          <div class="glass-card-inner rounded-2xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between"><span class="text-sm font-semibold" data-i18n="utau_result_title">生成結果</span><span id="utau-result-meta" class="text-[11px] text-white/50">未生成</span></div>
+            <audio id="utau-preview" controls class="w-full hidden"></audio>
+            <a id="utau-download" class="hidden px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-300/30 text-emerald-100 text-sm font-semibold text-center" download="utau_generated.wav"><i data-lucide="download" class="w-4 h-4 inline mr-1"></i><span data-i18n="utau_download">生成した歌唱WAVを保存</span></a>
+          </div>
+          <div class="glass-card-inner rounded-2xl p-4">
+            <h4 class="text-xs font-bold text-amber-200 mb-2" data-i18n="utau_limit_title">生成方式・注意事項</h4>
+            <ul class="list-disc pl-5 space-y-1 text-[11px] text-white/60 leading-relaxed">
+              <li data-i18n="utau_limit_1">CSVの時間範囲を歌詞モーラ数で均等分割し、各区間の中央値周波数を目標音程にします。</li>
+              <li data-i18n="utau_limit_2">oto.iniのオフセット・子音部・ブランク・先行発声・オーバーラップを読み取り、子音部をなるべく保持して母音側を時間伸縮します。</li>
+              <li data-i18n="utau_limit_3">これはブラウザ内の簡易CV/エイリアス合成です。UTAU本体のresampler・フラグ・原音周波数マップ・VCV連結規則を完全再現するものではありません。</li>
+              <li data-i18n="utau_limit_4">音源の録音基準音を正しく設定してください。異なる録音音高、複数音階、特殊音源では音質や音程精度が変わります。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================== -->
       <!-- タブ2: 言語設定 (Language Settings) -->
       <!-- ==================================================== -->
       <section id="tab-language" class="tab-view">
@@ -762,6 +1039,10 @@
         nav_language: "言語設定",
         nav_terms: "利用規約",
         nav_guide: "使い方",
+        nav_audio_convert: "音声変換",
+        nav_image_convert: "画像変換",
+        nav_image_svg: "画像→SVG",
+        nav_utau: "UTAU歌唱生成",
         local_badge: "完全ブラウザ内解析",
         local_sub: "音声は外部送信されません",
         title_analyzer: "WAV音高解析ツール (0 – 10 Scale)",
@@ -772,6 +1053,14 @@
         subtitle_terms: "プライバシー保護と音声解析に関する利用条件",
         title_guide: "使い方ガイド",
         subtitle_guide: "WAV音声から0〜10の音高スコアを取得する基本手順",
+        "title_audio-convert": "音声ファイル変換",
+        "subtitle_audio-convert": "MP3・OGG・M4AなどをWAVへ変換します",
+        "title_image-convert": "画像ファイル変換",
+        "subtitle_image-convert": "WEBPなどをPNG・JPGに変換します",
+        "title_image-svg": "画像からSVGへ変換",
+        "subtitle_image-svg": "ラスター画像を輪郭トレースしてSVGパスに変換します",
+        title_utau: "UTAU歌唱WAV生成",
+        subtitle_utau: "音高CSV・音源WAV・oto.iniから歌唱音声を生成します",
         upload_heading: "WAVファイル読み込み",
         no_file: "未選択",
         drop_title: "WAVをドロップ、またはクリックして選択",
@@ -823,13 +1112,22 @@
         toast_done: "音高解析が完了しました！（有効フレーム: {count}）",
         toast_csv: "CSVファイルを保存しました！",
         toast_lang: "言語を日本語に切り替えました。",
-        toast_autofit: "検出された周波数範囲に自動調整しました。"
+        toast_autofit: "検出された周波数範囲に自動調整しました。",
+        audio_convert_heading: "音声ファイル → WAV変換", audio_convert_sub: "MP3・OGG・M4Aなどをブラウザ内でWAVへ変換します。", audio_convert_pick: "変換する音声ファイルを選択", audio_convert_formats: "対応形式はブラウザのデコーダーに依存します（MP3 / OGG / M4A / AAC / FLACなど）。", audio_output_rate: "出力サンプリング周波数", audio_output_channels: "出力チャンネル", btn_audio_convert: "WAVに変換", download_wav: "変換したWAVを保存", audio_convert_note: "音声のデコードとWAV生成はブラウザ内で行います。読み込める形式はChromeなど各ブラウザが対応する音声コーデックに依存します。DRM付き音源などは変換できません。",
+        image_convert_heading: "画像ファイル変換", image_convert_sub: "WEBP・BMP・GIFなどの画像をPNGまたはJPGに変換します。", image_convert_pick: "変換する画像を選択", image_convert_formats: "PNG / JPG / WEBP / GIF / BMP / AVIF / SVGなど（ブラウザ対応形式）", image_output_format: "出力形式", jpg_quality: "JPG品質", btn_image_convert: "画像を変換", download_image: "変換した画像を保存", image_convert_note: "GIFなどのアニメーション画像は先頭フレームのみ変換します。読み込み可能な形式はブラウザの画像デコーダーに依存します。",
+        image_svg_heading: "画像 → SVGトレース", image_svg_sub: "ラスター画像の色領域と輪郭を抽出し、SVGパスに変換します。", image_svg_pick: "SVG化する画像を選択", svg_colors: "色数（少ないほど単純化）", svg_preset: "トレーススタイル", btn_image_svg: "SVGに変換", download_svg: "SVGファイルを保存", image_svg_note: "この機能は画像トレースです。写真を完全な編集可能イラストへ復元するものではなく、色面をパスへ近似します。高解像度画像や色数の多い画像では処理に時間がかかり、SVGも大きくなります。",
+        utau_heading: "音高CSV + UTAU音源 → 歌唱WAV", utau_sub: "解析CSVの音程に合わせ、oto.iniで指定された音源サンプルを並べて歌唱音声を生成します。", utau_csv_label: "① 音高解析CSV", utau_bank_label: "② UTAU音源WAV", utau_oto_label: "③ oto.ini（原音設定）", utau_lyrics_label: "④ 歌詞・エイリアス列", utau_lyrics_note: "日本語の歌詞はモーラ単位に分割します。空白区切りでCVエイリアスを指定できます。VCV等の空白を含むエイリアスは「- あ | あ い | い」のように | で区切ってください。", utau_source_pitch: "音源サンプルの基準音（MIDIノート番号）", utau_sample_rate: "出力サンプリング周波数", utau_ready_title: "生成準備状況", btn_utau_generate: "歌唱WAVを生成", utau_result_title: "生成結果", utau_download: "生成した歌唱WAVを保存", utau_limit_title: "生成方式・注意事項", utau_limit_1: "CSVの時間範囲を歌詞モーラ数で均等分割し、各区間の中央値周波数を目標音程にします。", utau_limit_2: "oto.iniのオフセット・子音部・ブランク・先行発声・オーバーラップを読み取り、子音部をなるべく保持して母音側を時間伸縮します。", utau_limit_3: "これはブラウザ内の簡易CV/エイリアス合成です。UTAU本体のresampler・フラグ・原音周波数マップ・VCV連結規則を完全再現するものではありません。", utau_limit_4: "音源の録音基準音を正しく設定してください。異なる録音音高、複数音階、特殊音源では音質や音程精度が変わります。"
+
       },
       en: {
         nav_analyzer: "Analyzer",
         nav_language: "Language",
         nav_terms: "Terms of Use",
         nav_guide: "Guide",
+        nav_audio_convert: "Audio Converter",
+        nav_image_convert: "Image Converter",
+        nav_image_svg: "Image to SVG",
+        nav_utau: "UTAU Synth",
         local_badge: "100% Client-Side",
         local_sub: "Audio never leaves your browser",
         title_analyzer: "WAV Pitch Scale Analyzer (0 – 10)",
@@ -840,6 +1138,14 @@
         subtitle_terms: "Client-side privacy policy and audio analysis terms",
         title_guide: "User Guide",
         subtitle_guide: "How to analyze WAV pitch on a 0–10 scale",
+        "title_audio-convert": "Audio Converter",
+        "subtitle_audio-convert": "Convert MP3, OGG, M4A and other supported audio to WAV",
+        "title_image-convert": "Image Converter",
+        "subtitle_image-convert": "Convert WEBP and other images to PNG or JPG",
+        "title_image-svg": "Image to SVG",
+        "subtitle_image-svg": "Trace raster images into vector SVG paths",
+        title_utau: "UTAU Singing WAV Generator",
+        subtitle_utau: "Generate a singing voice from pitch CSV, voicebank WAV and oto.ini",
         upload_heading: "Load WAV Audio File",
         no_file: "No file selected",
         drop_title: "Drop a WAV file here, or click to browse",
@@ -891,7 +1197,12 @@
         toast_done: "Pitch analysis complete! (Valid frames: {count})",
         toast_csv: "Exported pitch timeline CSV!",
         toast_lang: "Language switched to English.",
-        toast_autofit: "Auto-fitted mapping range to detected frequencies."
+        toast_autofit: "Auto-fitted mapping range to detected frequencies.",
+        audio_convert_heading: "Audio to WAV Converter", audio_convert_sub: "Convert MP3, OGG, M4A and other supported audio to WAV in your browser.", audio_convert_pick: "Choose an audio file to convert", audio_convert_formats: "Supported formats depend on the browser decoder (MP3 / OGG / M4A / AAC / FLAC, etc.).", audio_output_rate: "Output sample rate", audio_output_channels: "Output channels", btn_audio_convert: "Convert to WAV", download_wav: "Save converted WAV", audio_convert_note: "Audio decoding and WAV creation happen in your browser. Supported formats depend on browser codecs. DRM-protected audio may not be convertible.",
+        image_convert_heading: "Image Converter", image_convert_sub: "Convert WEBP, BMP, GIF and other images to PNG or JPG.", image_convert_pick: "Choose an image to convert", image_convert_formats: "PNG / JPG / WEBP / GIF / BMP / AVIF / SVG (browser-supported formats)", image_output_format: "Output format", jpg_quality: "JPG quality", btn_image_convert: "Convert image", download_image: "Save converted image", image_convert_note: "Animated images such as GIF are converted from the first frame only. Supported formats depend on the browser image decoder.",
+        image_svg_heading: "Image to SVG Trace", image_svg_sub: "Extract color regions and contours from raster images and convert them to SVG paths.", image_svg_pick: "Choose an image to trace", svg_colors: "Color count (fewer means simpler)", svg_preset: "Tracing style", btn_image_svg: "Convert to SVG", download_svg: "Save SVG file", image_svg_note: "This is image tracing, not perfect reconstruction of an editable illustration. It approximates color regions as vector paths. High-resolution or colorful images may take longer and create larger SVG files.",
+        utau_heading: "Pitch CSV + UTAU Voicebank → Singing WAV", utau_sub: "Arrange oto.ini voice samples and generate a singing voice that follows the analyzed pitch CSV.", utau_csv_label: "1. Pitch analysis CSV", utau_bank_label: "2. UTAU voicebank WAV files", utau_oto_label: "3. oto.ini", utau_lyrics_label: "4. Lyrics / alias sequence", utau_lyrics_note: "Japanese lyrics are split into mora. Separate CV aliases with spaces. For VCV or aliases containing spaces, separate aliases with |, e.g. - あ | あ い | い.", utau_source_pitch: "Recorded sample reference pitch (MIDI note)", utau_sample_rate: "Output sample rate", utau_ready_title: "Generation status", btn_utau_generate: "Generate singing WAV", utau_result_title: "Generated result", utau_download: "Save generated singing WAV", utau_limit_title: "Synthesis method and limitations", utau_limit_1: "The CSV time span is divided evenly by the number of lyric mora; the median frequency in each interval becomes the target pitch.", utau_limit_2: "Reads oto.ini offset, consonant, blank, preutterance and overlap values. It attempts to preserve the consonant portion while stretching the vowel portion.", utau_limit_3: "This is a lightweight in-browser CV/alias synthesizer. It does not fully reproduce UTAU's resamplers, flags, FRQ maps, or VCV transition rules.", utau_limit_4: "Set the recorded reference pitch correctly. Voice quality and pitch accuracy vary with recording pitch, multi-pitch banks and specialized voicebanks."
+
       }
     };
 
@@ -1560,6 +1871,822 @@
 
     // リサイズ時にグラフ再描画
     window.addEventListener("resize", drawPitchChart);
+
+    // ================================================================
+    // 10. 追加ツール群：音声変換 / 画像変換 / SVGトレース / UTAU簡易合成
+    // ================================================================
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const revokeUrl = (url) => { if (url) URL.revokeObjectURL(url); };
+      const makeDownload = (blob, filename, anchor, previousUrl) => {
+        revokeUrl(previousUrl);
+        const url = URL.createObjectURL(blob);
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.classList.remove("hidden");
+        return url;
+      };
+      const baseName = (name) => (name || "converted").replace(/\.[^.]+$/, "");
+      const setStatus = (id, message, isError = false) => {
+        const el = $(id);
+        if (!el) return;
+        el.textContent = message;
+        el.classList.toggle("text-rose-200", isError);
+        el.classList.toggle("text-white/60", !isError);
+      };
+
+      // ---------- PCM / WAV helpers ----------
+      function resampleLinear(input, targetLength) {
+        if (targetLength <= 0) return new Float32Array(0);
+        if (!input || input.length === 0) return new Float32Array(targetLength);
+        if (input.length === targetLength) return new Float32Array(input);
+        const output = new Float32Array(targetLength);
+        const scale = (input.length - 1) / Math.max(1, targetLength - 1);
+        for (let i = 0; i < targetLength; i++) {
+          const p = i * scale;
+          const i0 = Math.floor(p);
+          const i1 = Math.min(input.length - 1, i0 + 1);
+          const t = p - i0;
+          output[i] = input[i0] * (1 - t) + input[i1] * t;
+        }
+        return output;
+      }
+
+      function encodePcmWav(channelData, sampleRate) {
+        const channels = channelData.length;
+        const length = channelData[0]?.length || 0;
+        const bytesPerSample = 2;
+        const blockAlign = channels * bytesPerSample;
+        const dataSize = length * blockAlign;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        const writeText = (offset, value) => {
+          for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+        };
+        writeText(0, "RIFF");
+        view.setUint32(4, 36 + dataSize, true);
+        writeText(8, "WAVE");
+        writeText(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, channels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * blockAlign, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, 16, true);
+        writeText(36, "data");
+        view.setUint32(40, dataSize, true);
+        let offset = 44;
+        for (let i = 0; i < length; i++) {
+          for (let ch = 0; ch < channels; ch++) {
+            const sample = Math.max(-1, Math.min(1, channelData[ch][i] || 0));
+            view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true);
+            offset += 2;
+          }
+        }
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+
+      // ---------- 10-A. Audio to WAV ----------
+      const audioConvertInput = $("audio-convert-input");
+      const audioConvertButton = $("btn-audio-convert");
+      const audioConvertDownload = $("audio-convert-download");
+      let selectedAudioFile = null;
+      let audioConvertUrl = null;
+      audioConvertInput.addEventListener("change", () => {
+        selectedAudioFile = audioConvertInput.files?.[0] || null;
+        $("audio-convert-filename").textContent = selectedAudioFile?.name || "ファイル未選択";
+        setStatus("audio-convert-status", selectedAudioFile ? `${(selectedAudioFile.size / 1048576).toFixed(2)} MB / 変換可能` : "音声ファイルを選択してください。");
+        audioConvertButton.disabled = !selectedAudioFile;
+        audioConvertDownload.classList.add("hidden");
+      });
+
+      audioConvertButton.addEventListener("click", async () => {
+        if (!selectedAudioFile) return;
+        audioConvertButton.disabled = true;
+        setStatus("audio-convert-status", "音声をデコードしています...");
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) throw new Error("このブラウザはWeb Audio APIに対応していません。");
+          const context = new AudioContextClass();
+          let decoded;
+          try {
+            decoded = await context.decodeAudioData(await selectedAudioFile.arrayBuffer());
+          } finally {
+            await context.close().catch(() => {});
+          }
+          const targetRate = Number($("audio-output-rate").value) || 44100;
+          const mono = $("audio-output-channels").value === "mono";
+          const outChannels = mono ? 1 : Math.min(2, decoded.numberOfChannels);
+          const outputLength = Math.max(1, Math.round(decoded.length * targetRate / decoded.sampleRate));
+          const channels = [];
+          if (mono) {
+            const mixed = new Float32Array(decoded.length);
+            for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+              const source = decoded.getChannelData(ch);
+              for (let i = 0; i < source.length; i++) mixed[i] += source[i] / decoded.numberOfChannels;
+            }
+            channels.push(resampleLinear(mixed, outputLength));
+          } else {
+            for (let ch = 0; ch < outChannels; ch++) {
+              channels.push(resampleLinear(decoded.getChannelData(ch), outputLength));
+            }
+          }
+          const wavBlob = encodePcmWav(channels, targetRate);
+          const fileName = `${baseName(selectedAudioFile.name)}_${targetRate}Hz.wav`;
+          audioConvertUrl = makeDownload(wavBlob, fileName, audioConvertDownload, audioConvertUrl);
+          setStatus("audio-convert-status", `変換完了：${decoded.duration.toFixed(2)}秒 / ${targetRate.toLocaleString()} Hz / ${outChannels} ch`);
+        } catch (error) {
+          console.error("Audio conversion error:", error);
+          setStatus("audio-convert-status", `変換できませんでした：${error.message || "対応していない音声形式です。"}`, true);
+        } finally {
+          audioConvertButton.disabled = !selectedAudioFile;
+        }
+      });
+
+      // ---------- 10-B. Raster image to PNG/JPG ----------
+      const imageConvertInput = $("image-convert-input");
+      const imageConvertButton = $("btn-image-convert");
+      const imageConvertDownload = $("image-convert-download");
+      let selectedImageFile = null;
+      let imageSourceUrl = null;
+      let imageResultUrl = null;
+      imageConvertInput.addEventListener("change", () => {
+        selectedImageFile = imageConvertInput.files?.[0] || null;
+        imageConvertButton.disabled = !selectedImageFile;
+        imageConvertDownload.classList.add("hidden");
+        $("image-convert-result-preview").classList.add("hidden");
+        $("image-convert-result-placeholder").classList.remove("hidden");
+        if (!selectedImageFile) return;
+        revokeUrl(imageSourceUrl);
+        imageSourceUrl = URL.createObjectURL(selectedImageFile);
+        $("image-convert-preview").src = imageSourceUrl;
+        $("image-convert-preview").classList.remove("hidden");
+        $("image-convert-placeholder").classList.add("hidden");
+        setStatus("image-convert-status", `${selectedImageFile.name} (${(selectedImageFile.size / 1048576).toFixed(2)} MB)`);
+      });
+      $("image-output-quality").addEventListener("input", (event) => {
+        $("image-output-quality-value").textContent = `${event.target.value}%`;
+      });
+
+      async function decodeImageFile(file) {
+        if (window.createImageBitmap) return await createImageBitmap(file);
+        return await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした。")); };
+          img.src = url;
+        });
+      }
+
+      imageConvertButton.addEventListener("click", async () => {
+        if (!selectedImageFile) return;
+        imageConvertButton.disabled = true;
+        setStatus("image-convert-status", "画像を読み込んでいます...");
+        try {
+          const bitmap = await decodeImageFile(selectedImageFile);
+          const width = bitmap.width || bitmap.naturalWidth;
+          const height = bitmap.height || bitmap.naturalHeight;
+          if (!width || !height) throw new Error("画像サイズを取得できません。");
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d", { alpha: true });
+          const format = $("image-output-format").value;
+          if (format === "jpeg") {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+          }
+          ctx.drawImage(bitmap, 0, 0, width, height);
+          if (bitmap.close) bitmap.close();
+          const mime = format === "jpeg" ? "image/jpeg" : "image/png";
+          const quality = Number($("image-output-quality").value) / 100;
+          const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("画像を書き出せませんでした。")), mime, quality));
+          const extension = format === "jpeg" ? "jpg" : "png";
+          imageResultUrl = makeDownload(blob, `${baseName(selectedImageFile.name)}.${extension}`, imageConvertDownload, imageResultUrl);
+          $("image-convert-result-preview").src = imageResultUrl;
+          $("image-convert-result-preview").classList.remove("hidden");
+          $("image-convert-result-placeholder").classList.add("hidden");
+          setStatus("image-convert-status", `変換完了：${width} × ${height}px / ${(blob.size / 1024).toFixed(1)} KB`);
+        } catch (error) {
+          console.error("Image conversion error:", error);
+          setStatus("image-convert-status", `変換できませんでした：${error.message}`, true);
+        } finally {
+          imageConvertButton.disabled = !selectedImageFile;
+        }
+      });
+
+      // ---------- 10-C. Image tracing to SVG ----------
+      const imageSvgInput = $("image-svg-input");
+      const imageSvgButton = $("btn-image-svg");
+      const imageSvgDownload = $("image-svg-download");
+      let selectedSvgImageFile = null;
+      let svgSourceUrl = null;
+      let svgResultUrl = null;
+      imageSvgInput.addEventListener("change", () => {
+        selectedSvgImageFile = imageSvgInput.files?.[0] || null;
+        imageSvgButton.disabled = !selectedSvgImageFile;
+        imageSvgDownload.classList.add("hidden");
+        $("image-svg-result-preview").classList.add("hidden");
+        $("image-svg-result-placeholder").classList.remove("hidden");
+        if (!selectedSvgImageFile) return;
+        revokeUrl(svgSourceUrl);
+        svgSourceUrl = URL.createObjectURL(selectedSvgImageFile);
+        $("image-svg-source-preview").src = svgSourceUrl;
+        $("image-svg-source-preview").classList.remove("hidden");
+        $("image-svg-source-placeholder").classList.add("hidden");
+        setStatus("image-svg-status", `${selectedSvgImageFile.name} / SVGトレース準備完了`);
+      });
+      $("svg-colors").addEventListener("input", (event) => {
+        $("svg-colors-value").textContent = event.target.value;
+      });
+
+      imageSvgButton.addEventListener("click", async () => {
+        if (!selectedSvgImageFile) return;
+        if (!window.ImageTracer || typeof ImageTracer.imagedataToSVG !== "function") {
+          setStatus("image-svg-status", "SVGトレースライブラリを読み込めません。インターネット接続を確認してください。", true);
+          return;
+        }
+        imageSvgButton.disabled = true;
+        setStatus("image-svg-status", "画像の輪郭を解析しています...");
+        try {
+          const bitmap = await decodeImageFile(selectedSvgImageFile);
+          const originalWidth = bitmap.width || bitmap.naturalWidth;
+          const originalHeight = bitmap.height || bitmap.naturalHeight;
+          const maxDimension = 1200;
+          const scale = Math.min(1, maxDimension / Math.max(originalWidth, originalHeight));
+          const width = Math.max(1, Math.round(originalWidth * scale));
+          const height = Math.max(1, Math.round(originalHeight * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(bitmap, 0, 0, width, height);
+          if (bitmap.close) bitmap.close();
+          const imageData = ctx.getImageData(0, 0, width, height);
+          const options = {
+            ltres: 1,
+            qtres: 1,
+            pathomit: 8,
+            rightangleenhance: true,
+            colorsampling: 2,
+            numberofcolors: Number($("svg-colors").value),
+            mincolorratio: 0.02,
+            colorquantcycles: 3,
+            scale: 1,
+            roundcoords: 1,
+            viewbox: true,
+            desc: false,
+            strokewidth: 0
+          };
+          const preset = $("svg-preset").value;
+          // Preset-specific options adjust path smoothing; color count remains user-controlled.
+          if (preset === "detailed") { options.ltres = 0.35; options.qtres = 0.5; options.pathomit = 2; }
+          if (preset === "curvy") { options.ltres = 1.5; options.qtres = 1.5; options.pathomit = 8; }
+          if (preset === "sharp") { options.ltres = 0.3; options.qtres = 0.3; options.pathomit = 4; options.rightangleenhance = true; }
+          if (preset === "grayscale") { options.colorsampling = 0; options.numberofcolors = Math.min(16, options.numberofcolors); }
+          if (preset === "posterized1") options.numberofcolors = Math.min(8, options.numberofcolors);
+          const svgText = ImageTracer.imagedataToSVG(imageData, options);
+          if (!svgText || !svgText.includes("<svg")) throw new Error("SVGデータを生成できませんでした。");
+          const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+          svgResultUrl = makeDownload(blob, `${baseName(selectedSvgImageFile.name)}_traced.svg`, imageSvgDownload, svgResultUrl);
+          $("image-svg-result-preview").src = svgResultUrl;
+          $("image-svg-result-preview").classList.remove("hidden");
+          $("image-svg-result-placeholder").classList.add("hidden");
+          setStatus("image-svg-status", `SVG生成完了：${width} × ${height}px / ${(blob.size / 1024).toFixed(1)} KB`);
+        } catch (error) {
+          console.error("SVG trace error:", error);
+          setStatus("image-svg-status", `SVG化に失敗しました：${error.message}`, true);
+        } finally {
+          imageSvgButton.disabled = !selectedSvgImageFile;
+        }
+      });
+
+      // ---------- 10-D. UTAU CSV + voicebank synthesis ----------
+      let utauCsvRows = null;
+      let utauVoiceFiles = [];
+      let utauOtoEntries = [];
+      let utauOtoMap = new Map();
+      let utauDownloadUrl = null;
+      let utauAudioContext = null;
+
+      function updateUtauReady() {
+        const ready = !!utauCsvRows?.length && utauVoiceFiles.length > 0 && utauOtoEntries.length > 0;
+        $("btn-utau-generate").disabled = !ready;
+        if (ready) {
+          setStatus("utau-status", `準備完了：CSV ${utauCsvRows.length}行 / WAV ${utauVoiceFiles.length}個 / oto.ini ${utauOtoEntries.length}エイリアス`);
+        }
+      }
+
+      async function readTextFileAuto(file) {
+        const bytes = await file.arrayBuffer();
+        try {
+          return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^\uFEFF/, "");
+        } catch (_) {
+          try { return new TextDecoder("shift_jis").decode(bytes).replace(/^\uFEFF/, ""); }
+          catch (error) { throw new Error("ファイルの文字コードを判定できません。"); }
+        }
+      }
+
+      function parseCsvLine(line) {
+        const result = [];
+        let value = "";
+        let quoted = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+            else quoted = !quoted;
+          } else if (ch === "," && !quoted) {
+            result.push(value); value = "";
+          } else value += ch;
+        }
+        result.push(value);
+        return result;
+      }
+
+      function parsePitchCsv(text) {
+        const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim().length > 0);
+        if (lines.length < 2) throw new Error("CSVに解析データがありません。");
+        const first = parseCsvLine(lines[0]).map((v) => v.trim().toLowerCase());
+        const hasHeader = first.some((v) => /time|frequency|freq|note/.test(v));
+        const headers = hasHeader ? first : [];
+        const timeIndex = hasHeader ? Math.max(0, headers.findIndex((v) => /^(time_sec|time|seconds?|t)$/.test(v))) : 0;
+        const freqIndex = hasHeader ? headers.findIndex((v) => /^(frequency_hz|frequency|freq|hz|f0)$/.test(v)) : 1;
+        if (freqIndex < 0) throw new Error("frequency_hz列が見つかりません。");
+        const startRow = hasHeader ? 1 : 0;
+        const rows = [];
+        for (let i = startRow; i < lines.length; i++) {
+          const cells = parseCsvLine(lines[i]);
+          const time = Number(cells[timeIndex]);
+          const freq = Number(cells[freqIndex]);
+          if (Number.isFinite(time)) rows.push({ time, freq: Number.isFinite(freq) && freq > 0 ? freq : 0 });
+        }
+        rows.sort((a, b) => a.time - b.time);
+        if (rows.length < 2) throw new Error("有効な時刻データが不足しています。");
+        return rows;
+      }
+
+      function parseOtoIni(text) {
+        const entries = [];
+        for (const rawLine of text.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line || line.startsWith(";") || line.startsWith("#")) continue;
+          const equalIndex = line.indexOf("=");
+          if (equalIndex < 0) continue;
+          const wavName = line.slice(0, equalIndex).trim().replace(/^"|"$/g, "");
+          const values = line.slice(equalIndex + 1).split(",");
+          const aliasText = (values[0] || "").trim();
+          const alias = aliasText || wavName.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "");
+          const nums = values.slice(1, 6).map((v) => {
+            const n = Number(String(v ?? "").trim());
+            return Number.isFinite(n) ? n : 0;
+          });
+          while (nums.length < 5) nums.push(0);
+          entries.push({
+            wavName,
+            alias,
+            offsetMs: Math.max(0, nums[0]),
+            consonantMs: Math.max(0, nums[1]),
+            cutoffMs: nums[2],
+            preutteranceMs: Math.max(0, nums[3]),
+            overlapMs: Math.max(0, nums[4])
+          });
+        }
+        if (!entries.length) throw new Error("oto.iniから有効なエイリアスを読み込めませんでした。");
+        return entries;
+      }
+
+      function normalizePath(path) {
+        return String(path || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+      }
+      function fileBaseName(path) {
+        return normalizePath(path).split("/").pop();
+      }
+
+      async function loadOtoFile(file) {
+        const text = await readTextFileAuto(file);
+        utauOtoEntries = parseOtoIni(text);
+        utauOtoMap = new Map();
+        for (const entry of utauOtoEntries) {
+          const key = entry.alias.trim().toLowerCase();
+          if (!utauOtoMap.has(key)) utauOtoMap.set(key, entry);
+        }
+        setStatus("utau-oto-status", `読み込み完了：${file.name} / ${utauOtoEntries.length} エイリアス`);
+        updateUtauReady();
+      }
+
+      async function registerVoiceFiles(fileList, replaceExisting = false) {
+        const all = Array.from(fileList || []);
+        const waves = all.filter((file) => /\.wav$/i.test(file.name));
+        const oto = all.find((file) => file.name.toLowerCase() === "oto.ini");
+        const byPath = new Map();
+        for (const file of [...(replaceExisting ? [] : utauVoiceFiles), ...waves]) {
+          const key = normalizePath(file.webkitRelativePath || file.name);
+          if (!byPath.has(key)) byPath.set(key, file);
+        }
+        utauVoiceFiles = Array.from(byPath.values());
+        setStatus("utau-wav-status", `読み込み済み：${utauVoiceFiles.length} 個のWAVファイル`);
+        if (oto) {
+          try { await loadOtoFile(oto); }
+          catch (error) { setStatus("utau-oto-status", `oto.ini読込エラー：${error.message}`, true); }
+        }
+        updateUtauReady();
+      }
+
+      $("utau-csv-input").addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          utauCsvRows = parsePitchCsv(await readTextFileAuto(file));
+          setStatus("utau-csv-status", `読み込み完了：${file.name} / ${utauCsvRows.length}行`);
+          updateUtauReady();
+        } catch (error) {
+          utauCsvRows = null;
+          setStatus("utau-csv-status", `CSV読込エラー：${error.message}`, true);
+          $("btn-utau-generate").disabled = true;
+        }
+      });
+      $("utau-wav-input").addEventListener("change", (event) => registerVoiceFiles(event.target.files));
+      $("utau-folder-input").addEventListener("change", (event) => registerVoiceFiles(event.target.files, true));
+      $("utau-oto-input").addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try { await loadOtoFile(file); }
+        catch (error) { setStatus("utau-oto-status", `oto.ini読込エラー：${error.message}`, true); }
+      });
+      $("utau-source-midi").addEventListener("input", () => {
+        const midi = Math.max(0, Number($("utau-source-midi").value) || 0);
+        const name = midiToNoteName(midi);
+        $("utau-source-note-label").textContent = `${midi} = ${name}`;
+      });
+
+      function midiToNoteName(midi) {
+        const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        const number = Math.round(midi);
+        return `${names[((number % 12) + 12) % 12]}${Math.floor(number / 12) - 1}`;
+      }
+
+      function kanaToHiragana(value) {
+        return Array.from(String(value || "").normalize("NFKC")).map((char) => {
+          const code = char.charCodeAt(0);
+          return code >= 0x30A1 && code <= 0x30F6 ? String.fromCharCode(code - 0x60) : char;
+        }).join("");
+      }
+
+      function splitLyrics(text) {
+        const trimmed = String(text || "").trim();
+        if (!trimmed) return [];
+        // | or comma-delimited mode preserves spaces inside VCV aliases.
+        if (/[|,，]/.test(trimmed)) {
+          return trimmed.split(/[|,，]/).map((v) => v.trim()).filter(Boolean);
+        }
+        if (/\s/.test(trimmed)) {
+          const rawTokens = trimmed.split(/[\s、，,]+/).map((v) => v.trim()).filter(Boolean);
+          const expanded = [];
+          for (const token of rawTokens) {
+            for (const ch of Array.from(kanaToHiragana(token))) {
+              if (ch === "ー" && expanded.length) expanded.push(expanded[expanded.length - 1]);
+              else expanded.push(ch);
+            }
+          }
+          return expanded;
+        }
+        const chars = Array.from(kanaToHiragana(trimmed));
+        const small = new Set(Array.from("ゃゅょぁぃぅぇぉゎゕゖ"));
+        const tokens = [];
+        for (const ch of chars) {
+          if (small.has(ch) && tokens.length) tokens[tokens.length - 1] += ch;
+          else if (ch === "ー" && tokens.length) tokens.push(tokens[tokens.length - 1]);
+          else if (/[。、！？]/.test(ch)) continue;
+          else tokens.push(ch);
+        }
+        return tokens;
+      }
+
+      const romajiMap = {
+        "あ":"a","い":"i","う":"u","え":"e","お":"o",
+        "か":"ka","き":"ki","く":"ku","け":"ke","こ":"ko",
+        "さ":"sa","し":"shi","す":"su","せ":"se","そ":"so",
+        "た":"ta","ち":"chi","つ":"tsu","て":"te","と":"to",
+        "な":"na","に":"ni","ぬ":"nu","ね":"ne","の":"no",
+        "は":"ha","ひ":"hi","ふ":"fu","へ":"he","ほ":"ho",
+        "ま":"ma","み":"mi","む":"mu","め":"me","も":"mo",
+        "や":"ya","ゆ":"yu","よ":"yo",
+        "ら":"ra","り":"ri","る":"ru","れ":"re","ろ":"ro",
+        "わ":"wa","を":"wo","ん":"n","が":"ga","ぎ":"gi","ぐ":"gu","げ":"ge","ご":"go",
+        "ざ":"za","じ":"ji","ず":"zu","ぜ":"ze","ぞ":"zo",
+        "だ":"da","ぢ":"ji","づ":"zu","で":"de","ど":"do",
+        "ば":"ba","び":"bi","ぶ":"bu","べ":"be","ぼ":"bo",
+        "ぱ":"pa","ぴ":"pi","ぷ":"pu","ぺ":"pe","ぽ":"po",
+        "きゃ":"kya","きゅ":"kyu","きょ":"kyo","しゃ":"sha","しゅ":"shu","しょ":"sho",
+        "ちゃ":"cha","ちゅ":"chu","ちょ":"cho","にゃ":"nya","にゅ":"nyu","にょ":"nyo",
+        "ひゃ":"hya","ひゅ":"hyu","ひょ":"hyo","みゃ":"mya","みゅ":"myu","みょ":"myo",
+        "りゃ":"rya","りゅ":"ryu","りょ":"ryo","ぎゃ":"gya","ぎゅ":"gyu","ぎょ":"gyo",
+        "じゃ":"ja","じゅ":"ju","じょ":"jo","びゃ":"bya","びゅ":"byu","びょ":"byo",
+        "ぴゃ":"pya","ぴゅ":"pyu","ぴょ":"pyo","っ":"cl"
+      };
+
+      function resolveOtoEntry(token) {
+        const normalized = kanaToHiragana(token).toLowerCase();
+        const exact = utauOtoMap.get(String(token).trim().toLowerCase()) || utauOtoMap.get(normalized);
+        if (exact) return exact;
+        const roman = romajiMap[normalized];
+        if (roman && utauOtoMap.has(roman)) return utauOtoMap.get(roman);
+        const candidates = normalized === "っ" ? ["q", "cl", "-"] : [];
+        for (const candidate of candidates) if (utauOtoMap.has(candidate)) return utauOtoMap.get(candidate);
+        return null;
+      }
+
+      function resolveVoiceFile(entry) {
+        const target = normalizePath(entry.wavName);
+        const base = fileBaseName(entry.wavName);
+        return utauVoiceFiles.find((file) => normalizePath(file.webkitRelativePath || file.name) === target)
+          || utauVoiceFiles.find((file) => fileBaseName(file.webkitRelativePath || file.name) === base)
+          || null;
+      }
+
+      function median(values) {
+        if (!values.length) return null;
+        const sorted = [...values].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      }
+
+      function frequencyToMidi(freq) {
+        return freq > 0 ? Math.round(69 + 12 * Math.log2(freq / 440)) : null;
+      }
+
+      function monoFromAudioBuffer(audioBuffer) {
+        const length = audioBuffer.length;
+        const mono = new Float32Array(length);
+        const count = audioBuffer.numberOfChannels;
+        for (let ch = 0; ch < count; ch++) {
+          const data = audioBuffer.getChannelData(ch);
+          const gain = 1 / count;
+          for (let i = 0; i < length; i++) mono[i] += data[i] * gain;
+        }
+        return mono;
+      }
+
+      function pitchShiftResample(input, semitones) {
+        const ratio = Math.pow(2, semitones / 12);
+        const outputLength = Math.max(1, Math.round(input.length / ratio));
+        const output = new Float32Array(outputLength);
+        for (let i = 0; i < outputLength; i++) {
+          const position = i * ratio;
+          const i0 = Math.min(input.length - 1, Math.floor(position));
+          const i1 = Math.min(input.length - 1, i0 + 1);
+          const t = position - i0;
+          output[i] = input[i0] * (1 - t) + input[i1] * t;
+        }
+        return output;
+      }
+
+      // WSOLA-like overlap-add stretch; the fixed consonant area is handled separately.
+      function wsolaStretch(input, targetLength, sampleRate) {
+        if (targetLength <= 0) return new Float32Array(0);
+        if (!input.length) return new Float32Array(targetLength);
+        if (input.length < 512 || targetLength < 512) return resampleLinear(input, targetLength);
+        const windowSize = Math.min(Math.floor(sampleRate * 0.04), input.length, targetLength);
+        const overlap = Math.max(64, Math.floor(windowSize * 0.25));
+        const synthesisHop = Math.max(64, windowSize - overlap);
+        if (windowSize <= overlap + 16) return resampleLinear(input, targetLength);
+        const searchRange = Math.min(Math.floor(sampleRate * 0.006), Math.floor(windowSize / 4));
+        const output = new Float32Array(targetLength);
+        const firstLength = Math.min(windowSize, targetLength, input.length);
+        output.set(input.subarray(0, firstLength), 0);
+        let outPos = synthesisHop;
+        let guard = 0;
+        while (outPos < targetLength && guard++ < 10000) {
+          const expected = Math.round((outPos / Math.max(1, targetLength - windowSize)) * Math.max(0, input.length - windowSize));
+          const minCandidate = Math.max(0, expected - searchRange);
+          const maxCandidate = Math.min(Math.max(0, input.length - windowSize), expected + searchRange);
+          let best = Math.max(0, Math.min(input.length - windowSize, expected));
+          let bestScore = -Infinity;
+          const overlapCount = Math.min(overlap, targetLength - outPos);
+          for (let candidate = minCandidate; candidate <= maxCandidate; candidate += 24) {
+            let dot = 0, energyA = 0, energyB = 0;
+            for (let j = 0; j < overlapCount; j += 4) {
+              const a = output[outPos + j] || 0;
+              const b = input[candidate + j] || 0;
+              dot += a * b;
+              energyA += a * a;
+              energyB += b * b;
+            }
+            const score = dot / Math.sqrt(energyA * energyB + 1e-12);
+            if (score > bestScore) { bestScore = score; best = candidate; }
+          }
+          const copyLength = Math.min(windowSize, targetLength - outPos, input.length - best);
+          const fadeLength = Math.min(overlapCount, copyLength);
+          for (let j = 0; j < fadeLength; j++) {
+            const phase = (j + 1) / Math.max(1, fadeLength + 1);
+            output[outPos + j] = output[outPos + j] * (1 - phase) + input[best + j] * phase;
+          }
+          for (let j = fadeLength; j < copyLength; j++) output[outPos + j] = input[best + j];
+          outPos += synthesisHop;
+        }
+        return output;
+      }
+
+      const decodedVoiceCache = new Map();
+      async function getDecodedVoice(file) {
+        if (decodedVoiceCache.has(file)) return decodedVoiceCache.get(file);
+        const promise = (async () => {
+          if (!utauAudioContext || utauAudioContext.state === "closed") {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            utauAudioContext = new AudioContextClass();
+          }
+          const buffer = await utauAudioContext.decodeAudioData(await file.arrayBuffer());
+          return { mono: monoFromAudioBuffer(buffer), sampleRate: buffer.sampleRate };
+        })();
+        decodedVoiceCache.set(file, promise);
+        try { return await promise; }
+        catch (error) { decodedVoiceCache.delete(file); throw error; }
+      }
+
+      async function extractOtoSample(entry, file, outputRate) {
+        const decoded = await getDecodedVoice(file);
+        const source = decoded.mono;
+        const nativeRate = decoded.sampleRate;
+        const start = Math.max(0, Math.floor(entry.offsetMs * nativeRate / 1000));
+        let end = source.length;
+        if (entry.cutoffMs > 0) end = source.length - Math.floor(entry.cutoffMs * nativeRate / 1000);
+        else if (entry.cutoffMs < 0) end = Math.floor((entry.offsetMs + Math.abs(entry.cutoffMs)) * nativeRate / 1000);
+        end = Math.min(source.length, Math.max(start + 1, end));
+        let slice = source.slice(Math.min(start, source.length - 1), end);
+        if (slice.length < 32) throw new Error(`${entry.alias}: oto.iniのオフセット/ブランク範囲が短すぎます。`);
+        const resampled = resampleLinear(slice, Math.max(1, Math.round(slice.length * outputRate / nativeRate)));
+        const consonantSamples = Math.max(0, Math.round(entry.consonantMs * outputRate / 1000));
+        return { data: resampled, consonantSamples };
+      }
+
+      function renderPhoneSample(baseData, consonantSamples, semitones, targetLength, outputRate) {
+        const ratio = Math.pow(2, semitones / 12);
+        const pitched = pitchShiftResample(baseData, semitones);
+        const fixedLength = Math.min(pitched.length, Math.max(0, Math.round(consonantSamples / ratio)));
+        const fixed = pitched.subarray(0, fixedLength);
+        const tail = pitched.subarray(fixedLength);
+        const targetTailLength = Math.max(0, targetLength - fixed.length);
+        const stretchedTail = wsolaStretch(tail, targetTailLength, outputRate);
+        const output = new Float32Array(targetLength);
+        const first = Math.min(fixed.length, output.length);
+        output.set(fixed.subarray(0, first), 0);
+        if (targetTailLength > 0 && first < output.length) {
+          output.set(stretchedTail.subarray(0, output.length - first), first);
+        }
+        // Short edge fades prevent hard discontinuities between adjacent samples.
+        const fade = Math.min(Math.floor(outputRate * 0.004), Math.floor(output.length / 4));
+        for (let i = 0; i < fade; i++) {
+          const gain = (i + 1) / Math.max(1, fade);
+          output[i] *= gain;
+          output[output.length - 1 - i] *= gain;
+        }
+        return output;
+      }
+
+      function mixPhoneEvents(events, totalLength, outputRate) {
+        const output = new Float32Array(totalLength);
+        const gains = events.map((event) => new Float32Array(event.data.length).fill(1));
+        for (let i = 1; i < events.length; i++) {
+          const previous = events[i - 1];
+          const current = events[i];
+          const overlapStart = Math.max(previous.start, current.start);
+          const overlapEnd = Math.min(previous.start + previous.data.length, current.start + current.data.length);
+          const overlapLength = overlapEnd - overlapStart;
+          if (overlapLength <= 0) continue;
+          const desiredMs = Math.max(current.entry.overlapMs, current.entry.preutteranceMs * 0.5);
+          const fadeLength = Math.min(overlapLength, Math.max(1, Math.round(desiredMs * outputRate / 1000)));
+          const fadeStart = overlapEnd - fadeLength;
+          for (let absolute = fadeStart; absolute < overlapEnd; absolute++) {
+            const phase = (absolute - fadeStart) / Math.max(1, fadeLength - 1);
+            const prevIndex = absolute - previous.start;
+            const curIndex = absolute - current.start;
+            if (prevIndex >= 0 && prevIndex < gains[i - 1].length) gains[i - 1][prevIndex] *= Math.cos(phase * Math.PI * 0.5);
+            if (curIndex >= 0 && curIndex < gains[i].length) gains[i][curIndex] *= Math.sin(phase * Math.PI * 0.5);
+          }
+        }
+        for (let i = 0; i < events.length; i++) {
+          const event = events[i];
+          for (let j = 0; j < event.data.length; j++) {
+            const position = event.start + j;
+            if (position >= 0 && position < output.length) output[position] += event.data[j] * gains[i][j];
+          }
+        }
+        let peak = 0;
+        for (let i = 0; i < output.length; i++) peak = Math.max(peak, Math.abs(output[i]));
+        if (peak > 0.92) {
+          const gain = 0.92 / peak;
+          for (let i = 0; i < output.length; i++) output[i] *= gain;
+        }
+        const edgeFade = Math.min(Math.floor(outputRate * 0.01), Math.floor(output.length / 4));
+        for (let i = 0; i < edgeFade; i++) {
+          const gain = (i + 1) / Math.max(1, edgeFade);
+          output[i] *= gain;
+          output[output.length - 1 - i] *= gain;
+        }
+        return output;
+      }
+
+      $("btn-utau-generate").addEventListener("click", async () => {
+        if (!utauCsvRows?.length || !utauVoiceFiles.length || !utauOtoEntries.length) return;
+        const tokens = splitLyrics($("utau-lyrics").value);
+        if (!tokens.length) {
+          setStatus("utau-status", "歌詞またはエイリアス列を入力してください。", true);
+          return;
+        }
+        if (tokens.length > 250) {
+          setStatus("utau-status", "一度に生成できるエイリアスは250個までです。", true);
+          return;
+        }
+        const resolved = tokens.map((token) => ({ token, entry: resolveOtoEntry(token) }));
+        const missing = resolved.filter((item) => !item.entry).map((item) => item.token);
+        if (missing.length) {
+          setStatus("utau-status", `oto.iniにエイリアスが見つかりません：${missing.slice(0, 12).join("、")}${missing.length > 12 ? "…" : ""}`, true);
+          return;
+        }
+        const unresolvedFiles = resolved.filter((item) => !resolveVoiceFile(item.entry));
+        if (unresolvedFiles.length) {
+          const names = unresolvedFiles.slice(0, 8).map((item) => item.entry.wavName).join("、");
+          setStatus("utau-status", `音源WAVが見つかりません：${names}`, true);
+          return;
+        }
+
+        const button = $("btn-utau-generate");
+        button.disabled = true;
+        $("utau-progress-wrap").classList.remove("hidden");
+        $("utau-progress").style.width = "0%";
+        setStatus("utau-status", "音源サンプルをデコードして歌唱データを組み立てています...");
+        try {
+          const rows = utauCsvRows;
+          const timeDiffs = [];
+          for (let i = 1; i < rows.length; i++) {
+            const diff = rows[i].time - rows[i - 1].time;
+            if (diff > 0 && diff < 1) timeDiffs.push(diff);
+          }
+          const frameStep = median(timeDiffs) || 0.05;
+          const firstTime = rows[0].time;
+          const duration = Math.max(frameStep, rows[rows.length - 1].time - firstTime + frameStep);
+          const segmentDuration = duration / tokens.length;
+          const outputRate = Number($("utau-output-rate").value) || 44100;
+          const sourceMidi = Math.max(24, Math.min(96, Number($("utau-source-midi").value) || 60));
+          let previousMidi = sourceMidi;
+          const events = [];
+          const preutterances = resolved.map((item) => item.entry.preutteranceMs);
+          const leadingMs = preutterances.length ? Math.max(...preutterances) : 0;
+          const pitchBuckets = Array.from({ length: resolved.length }, () => []);
+          for (const row of rows) {
+            if (row.freq <= 0) continue;
+            const bucket = Math.max(0, Math.min(resolved.length - 1, Math.floor((row.time - firstTime) / segmentDuration)));
+            pitchBuckets[bucket].push(row.freq);
+          }
+
+          for (let i = 0; i < resolved.length; i++) {
+            const item = resolved[i];
+            const segmentStart = firstTime + i * segmentDuration;
+            const medianFrequency = median(pitchBuckets[i]);
+            const targetMidi = medianFrequency ? frequencyToMidi(medianFrequency) : previousMidi;
+            previousMidi = targetMidi;
+            const file = resolveVoiceFile(item.entry);
+            const sample = await extractOtoSample(item.entry, file, outputRate);
+            const preMs = item.entry.preutteranceMs;
+            const targetDuration = segmentDuration + preMs / 1000;
+            const targetLength = Math.max(1, Math.round(targetDuration * outputRate));
+            const rendered = renderPhoneSample(sample.data, sample.consonantSamples, targetMidi - sourceMidi, targetLength, outputRate);
+            const absoluteStartSec = leadingMs / 1000 + (segmentStart - firstTime) - preMs / 1000;
+            const start = Math.max(0, Math.round(absoluteStartSec * outputRate));
+            events.push({ start, data: rendered, entry: item.entry, token: item.token, midi: targetMidi });
+            $("utau-progress").style.width = `${Math.round(((i + 1) / resolved.length) * 85)}%`;
+            setStatus("utau-status", `音声を合成中：${i + 1} / ${resolved.length}（${item.token} / ${midiToNoteName(targetMidi)}）`);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+
+          const totalLength = Math.max(1, Math.ceil((leadingMs / 1000 + duration) * outputRate));
+          const mixed = mixPhoneEvents(events, totalLength, outputRate);
+          const wavBlob = encodePcmWav([mixed], outputRate);
+          const fileName = "utau_singing_from_pitch_csv.wav";
+          utauDownloadUrl = makeDownload(wavBlob, fileName, $("utau-download"), utauDownloadUrl);
+          const preview = $("utau-preview");
+          preview.src = utauDownloadUrl;
+          preview.classList.remove("hidden");
+          $("utau-result-meta").textContent = `${(mixed.length / outputRate).toFixed(2)} sec / ${outputRate.toLocaleString()} Hz / ${events.length} notes`;
+          $("utau-progress").style.width = "100%";
+          setStatus("utau-status", `生成完了：${events.length}エイリアスを合成しました。`);
+        } catch (error) {
+          console.error("UTAU synthesis error:", error);
+          setStatus("utau-status", `歌唱WAVを生成できませんでした：${error.message || error}`, true);
+        } finally {
+          if (utauAudioContext && utauAudioContext.state !== "closed") await utauAudioContext.close().catch(() => {});
+          utauAudioContext = null;
+          decodedVoiceCache.clear();
+          button.disabled = !(utauCsvRows?.length && utauVoiceFiles.length && utauOtoEntries.length);
+        }
+      });
+
+      // When changing tabs, keep the original shared navigation/background mechanism.
+      // All tool operations remain local to this browser session.
+    })();
 
     // 初期グラフ描画
     drawPitchChart();
