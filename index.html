@@ -558,6 +558,12 @@
                 <button id="btn-export-melody-csv" type="button" disabled class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-sky-400/25 disabled:opacity-40 disabled:pointer-events-none border border-white/25 text-xs font-semibold transition-colors">
                   <i data-lucide="download" class="w-3.5 h-3.5 inline mr-1"></i><span data-i18n="btn_export_melody">抽出CSVを保存</span>
                 </button>
+                <button id="btn-export-melody-midi" type="button" disabled data-tooltip-ja="ヒステリシスで抽出した音符の高さ・開始時刻・長さをStandard MIDI Fileとして保存し、UTAUへインポートします" data-tooltip-en="Export extracted note pitches, start times and durations as a Standard MIDI File for UTAU" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-400/30 disabled:opacity-40 disabled:pointer-events-none border border-emerald-300/30 text-xs font-semibold text-emerald-100 transition-colors">
+                  <i data-lucide="file-music" class="w-3.5 h-3.5 inline mr-1"></i><span data-i18n="btn_export_melody_midi">UTAU用MIDIを書き出し</span>
+                </button>
+                <button id="btn-export-raw-midi" type="button" disabled data-tooltip-ja="ヒステリシス・平滑化・最短音符処理を適用する前の解析周波数を半音単位に変換してMIDI保存します" data-tooltip-en="Export raw detected pitch before hysteresis, smoothing and minimum-note filtering, quantized to semitones" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-400/30 disabled:opacity-40 disabled:pointer-events-none border border-indigo-300/30 text-xs font-semibold text-indigo-100 transition-colors">
+                  <i data-lucide="audio-lines" class="w-3.5 h-3.5 inline mr-1"></i><span data-i18n="btn_export_raw_midi">解析そのままMIDI</span>
+                </button>
               </div>
             </div>
 
@@ -587,6 +593,21 @@
                   <option value="7">7 frames</option>
                 </select>
                 <p class="text-[10px] text-white/55 mt-2" data-i18n="melody_smoothing_desc">隣接フレームの中央値を使い、瞬間的なピッチ誤差を抑えます。</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="glass-card-inner rounded-2xl p-4">
+                <label for="melody-midi-tempo" class="text-xs block mb-2" data-i18n="melody_midi_tempo_label">MIDIテンポ（BPM）</label>
+                <div class="flex items-center gap-3">
+                  <input id="melody-midi-tempo" type="number" min="30" max="300" step="1" value="120" class="w-24 bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white" />
+                  <span class="text-xs text-white/60" data-i18n="melody_midi_tempo_desc">元音声の実時間に合わせて書き出します。</span>
+                </div>
+              </div>
+              <div class="md:col-span-2 glass-card-inner rounded-2xl p-4">
+                <p class="text-xs font-semibold text-emerald-100 mb-1" data-i18n="melody_midi_import_title">UTAUへの読み込み</p>
+                <p class="text-[11px] text-white/70 leading-relaxed" data-i18n="melody_midi_import_desc">MIDIを書き出した後、UTAUの「ファイル」→「インポート」→「SMF形式ファイル（*.mid）」から読み込み、メロディートラックを選択してください。歌詞は音高CSVから復元できないため、読み込み後にUTAUで入力してください。</p>
+                <p class="text-[10px] text-indigo-100/75 mt-2" data-i18n="raw_midi_note">「解析そのままMIDI」は元のF0を各フレームで最寄りの半音に量子化します。平滑化・ヒステリシス・短音符除去を行わないため、細かな揺れや誤検出も音符として出力される場合があります。</p>
               </div>
             </div>
 
@@ -1157,6 +1178,17 @@
         melody_sub: "細かな音高揺れを抑え、安定した音符列を抽出します。",
         btn_extract_melody: "メロディーを抽出",
         btn_export_melody: "抽出CSVを保存",
+        btn_export_melody_midi: "UTAU用MIDIを書き出し",
+        btn_export_raw_midi: "解析そのままMIDI",
+        raw_midi_note: "「解析そのままMIDI」は元のF0を各フレームで最寄りの半音に量子化します。平滑化・ヒステリシス・短音符除去を行わないため、細かな揺れや誤検出も音符として出力される場合があります。",
+        raw_midi_export_done: "ヒステリシス前の解析MIDIを書き出しました。細かな音高揺れも含まれます。",
+        raw_midi_export_error: "解析そのままMIDIを書き出せませんでした：",
+        melody_midi_tempo_label: "MIDIテンポ（BPM）",
+        melody_midi_tempo_desc: "元音声の実時間に合わせて書き出します。",
+        melody_midi_import_title: "UTAUへの読み込み",
+        melody_midi_import_desc: "MIDIを書き出した後、UTAUの「ファイル」→「インポート」→「SMF形式ファイル（*.mid）」から読み込み、メロディートラックを選択してください。歌詞は音高CSVから復元できないため、読み込み後にUTAUで入力してください。",
+        melody_midi_export_done: "UTAU用MIDIを書き出しました。UTAUの「ファイル → インポート → SMF形式ファイル」から読み込んでください。",
+        melody_midi_export_error: "MIDIを書き出せませんでした：",
         melody_hysteresis_label: "音程変化のヒステリシス",
         melody_hysteresis_desc: "音符境界に幅を持たせ、境界付近の細かな揺れで音符が往復しないようにします。",
         melody_duration_label: "音符の最短継続時間",
@@ -1261,6 +1293,17 @@
         melody_sub: "Suppress small pitch fluctuations and extract a stable note sequence.",
         btn_extract_melody: "Extract Melody",
         btn_export_melody: "Export Melody CSV",
+        btn_export_melody_midi: "Export UTAU MIDI",
+        btn_export_raw_midi: "Export Raw Analysis MIDI",
+        raw_midi_note: "Raw Analysis MIDI quantizes each original F0 frame to the nearest semitone. It does not apply smoothing, hysteresis or minimum-note filtering, so small pitch fluctuations and false detections may also become notes.",
+        raw_midi_export_done: "Raw pre-hysteresis analysis MIDI exported. Fine pitch fluctuations are preserved.",
+        raw_midi_export_error: "Could not export raw analysis MIDI: ",
+        melody_midi_tempo_label: "MIDI tempo (BPM)",
+        melody_midi_tempo_desc: "Export preserves the source audio's real-time positions.",
+        melody_midi_import_title: "Import into UTAU",
+        melody_midi_import_desc: "After export, choose File → Import → SMF Format File (*.mid) in UTAU, then select the melody track. Lyrics cannot be recovered from pitch-only CSV data, so enter lyrics in UTAU after import.",
+        melody_midi_export_done: "UTAU MIDI exported. Import it in UTAU via File → Import → SMF Format File.",
+        melody_midi_export_error: "Could not export MIDI: ",
         melody_hysteresis_label: "Pitch-change hysteresis",
         melody_hysteresis_desc: "Adds a margin around note boundaries to prevent rapid note switching near a semitone boundary.",
         melody_duration_label: "Minimum note duration",
@@ -1508,6 +1551,7 @@
     let currentFileName = "";
     let durationSec = 0;
     let timelineData = []; // { time, freq, note, score }
+    let rawMidiSegments = []; // quantized directly from original F0 frames, before all melody filtering
     let melodySegments = []; // { startSec, endSec, midi, note, freq }
     let melodyRows = []; // hysteresis-processed rows, compatible with UTAU pitch CSV import
     let minHz = 80;
@@ -1648,10 +1692,15 @@
       }
 
       currentFileName = file.name;
+      rawMidiSegments = [];
       melodySegments = [];
       melodyRows = [];
+      const rawMidiExportButton = document.getElementById("btn-export-raw-midi");
+      if (rawMidiExportButton) rawMidiExportButton.disabled = true;
       const melodyExportButton = document.getElementById("btn-export-melody-csv");
       if (melodyExportButton) melodyExportButton.disabled = true;
+      const melodyMidiExportButton = document.getElementById("btn-export-melody-midi");
+      if (melodyMidiExportButton) melodyMidiExportButton.disabled = true;
       const melodyStatus = document.getElementById("melody-status");
       if (melodyStatus) melodyStatus.textContent = currentLang === "ja" ? "解析中..." : "Analyzing...";
       ["melody-stat-notes", "melody-stat-range", "melody-stat-frames"].forEach((id) => {
@@ -1706,6 +1755,7 @@
         await audioCtx.close();
 
         recalculateScoresAndStats();
+        buildRawPitchSegments();
         extractMelody();
         detectStatusBadge.textContent = i18n[currentLang].status_ready;
         showToast(i18n[currentLang].toast_done.replace("{count}", validCount));
@@ -1743,6 +1793,7 @@
       const status = document.getElementById("melody-status");
       const extractButton = document.getElementById("btn-extract-melody");
       const exportButton = document.getElementById("btn-export-melody-csv");
+      const midiExportButton = document.getElementById("btn-export-melody-midi");
       const notesEl = document.getElementById("melody-stat-notes");
       const rangeEl = document.getElementById("melody-stat-range");
       const framesEl = document.getElementById("melody-stat-frames");
@@ -1755,6 +1806,7 @@
         if (framesEl) framesEl.textContent = "--";
         if (extractButton) extractButton.disabled = true;
         if (exportButton) exportButton.disabled = true;
+        if (midiExportButton) midiExportButton.disabled = true;
         drawPitchChart();
         return;
       }
@@ -1925,12 +1977,195 @@
         status.textContent = melodySegments.length ? i18n[currentLang].melody_status_ready : (currentLang === "ja" ? "有声音なし" : "No voiced notes");
       }
       if (exportButton) exportButton.disabled = melodySegments.length === 0;
+      if (midiExportButton) midiExportButton.disabled = melodySegments.length === 0;
       drawPitchChart();
+    }
+
+    // Create MIDI note segments directly from original analysis frames.
+    // No median smoothing, hysteresis, gap bridging, or minimum-duration cleanup is applied.
+    // Frequency is necessarily quantized to the nearest equal-tempered semitone because
+    // ordinary MIDI note events carry integer note numbers (0-127).
+    function buildRawPitchSegments() {
+      rawMidiSegments = [];
+      const exportButton = document.getElementById("btn-export-raw-midi");
+      if (!timelineData.length || durationSec <= 0) {
+        if (exportButton) exportButton.disabled = true;
+        return rawMidiSegments;
+      }
+
+      const frameMidi = timelineData.map((point) => {
+        if (!point || !Number.isFinite(point.freq) || point.freq <= 0) return null;
+        const midi = Math.round(69 + 12 * Math.log2(point.freq / 440));
+        return Number.isFinite(midi) && midi >= 0 && midi <= 127 ? midi : null;
+      });
+
+      for (let i = 0; i < frameMidi.length;) {
+        const midi = frameMidi[i];
+        if (midi === null) {
+          i++;
+          continue;
+        }
+        const startIndex = i;
+        i++;
+        while (i < frameMidi.length && frameMidi[i] === midi) i++;
+
+        const startSec = Math.max(0, Number(timelineData[startIndex].time) || 0);
+        const endSec = i < timelineData.length
+          ? Math.max(startSec, Number(timelineData[i].time) || startSec)
+          : durationSec;
+        if (endSec <= startSec) continue;
+
+        const freq = melodyMidiToFrequency(midi);
+        rawMidiSegments.push({
+          startSec,
+          endSec,
+          midi,
+          note: midiToMelodyName(midi),
+          freq
+        });
+      }
+
+      if (exportButton) exportButton.disabled = rawMidiSegments.length === 0;
+      return rawMidiSegments;
     }
 
     function midiToMelodyName(midi) {
       const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
       return `${names[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+    }
+
+    // Build a Standard MIDI File (SMF Type 0) from hysteresis-extracted note segments.
+    // PPQ=480. Segment positions are converted from absolute seconds using the selected
+    // tempo, so the embedded tempo event preserves the source timing on import.
+    function buildMelodyMidiBytes(segments, tempoBpm, trackName = "UTAU Melody", description = "Hysteresis-extracted monophonic melody") {
+      if (!Array.isArray(segments) || !segments.length) throw new Error("MIDIに変換できる有効な音符がありません。");
+      const bpm = Number(tempoBpm);
+      if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300) throw new Error("テンポは30～300 BPMで指定してください。");
+
+      const ppq = 480;
+      const ticksPerSecond = ppq * bpm / 60;
+      const microsecondsPerQuarter = Math.round(60000000 / bpm);
+      const encoder = new TextEncoder();
+      const trackEvents = [];
+
+      const addMeta = (tick, priority, type, data) => {
+        trackEvents.push({ tick, priority, bytes: [0xFF, type, ...encodeMidiVlq(data.length), ...data] });
+      };
+      const addMidi = (tick, priority, bytes) => trackEvents.push({ tick, priority, bytes });
+
+      addMeta(0, 0, 0x03, Array.from(encoder.encode(String(trackName)))); // Track name
+      addMeta(0, 1, 0x51, [
+        (microsecondsPerQuarter >> 16) & 0xFF,
+        (microsecondsPerQuarter >> 8) & 0xFF,
+        microsecondsPerQuarter & 0xFF
+      ]); // Tempo
+      addMeta(0, 2, 0x58, [4, 2, 24, 8]); // 4/4 time signature
+      addMeta(0, 3, 0x01, Array.from(encoder.encode(String(description))));
+
+      const sorted = segments
+        .map((segment) => ({
+          startSec: Math.max(0, Number(segment.startSec)),
+          endSec: Math.max(0, Math.min(durationSec, Number(segment.endSec))),
+          midi: Math.round(Number(segment.midi))
+        }))
+        .filter((segment) => Number.isFinite(segment.startSec) && Number.isFinite(segment.endSec)
+          && Number.isInteger(segment.midi) && segment.midi >= 0 && segment.midi <= 127
+          && segment.endSec > segment.startSec)
+        .sort((a, b) => a.startSec - b.startSec);
+
+      if (!sorted.length) throw new Error("MIDIに変換できる有効な音符がありません。");
+      let previousEndTick = 0;
+      for (const segment of sorted) {
+        const startTick = Math.max(0, Math.round(segment.startSec * ticksPerSecond));
+        const endTick = Math.max(startTick + 1, Math.round(segment.endSec * ticksPerSecond));
+        if (startTick < previousEndTick) throw new Error("抽出音符の時間が重複しています。再抽出してからお試しください。");
+        addMidi(startTick, 5, [0x90, segment.midi, 92]); // Note On, channel 1
+        addMidi(endTick, 4, [0x80, segment.midi, 0]);    // Note Off before same-tick Note On
+        previousEndTick = endTick;
+      }
+
+      trackEvents.sort((a, b) => a.tick - b.tick || a.priority - b.priority);
+      const trackBytes = [];
+      let lastTick = 0;
+      for (const event of trackEvents) {
+        const delta = event.tick - lastTick;
+        if (delta < 0 || delta > 0x0FFFFFFF) throw new Error("MIDIイベントの時間範囲が大きすぎます。");
+        trackBytes.push(...encodeMidiVlq(delta), ...event.bytes);
+        lastTick = event.tick;
+      }
+      trackBytes.push(0x00, 0xFF, 0x2F, 0x00); // End of Track
+
+      const header = [
+        0x4D, 0x54, 0x68, 0x64, // MThd
+        0x00, 0x00, 0x00, 0x06,
+        0x00, 0x00,             // Format 0
+        0x00, 0x01,             // One track
+        (ppq >> 8) & 0xFF, ppq & 0xFF
+      ];
+      const trackLength = trackBytes.length;
+      const trackHeader = [
+        0x4D, 0x54, 0x72, 0x6B, // MTrk
+        (trackLength >>> 24) & 0xFF,
+        (trackLength >>> 16) & 0xFF,
+        (trackLength >>> 8) & 0xFF,
+        trackLength & 0xFF
+      ];
+      return new Uint8Array([...header, ...trackHeader, ...trackBytes]);
+    }
+
+    function encodeMidiVlq(value) {
+      let remaining = Math.max(0, Math.floor(value));
+      const bytes = [remaining & 0x7F];
+      while ((remaining >>= 7) > 0) bytes.unshift((remaining & 0x7F) | 0x80);
+      return bytes;
+    }
+
+    function downloadMelodyMidi() {
+      if (!melodySegments.length) return;
+      const tempoInput = document.getElementById("melody-midi-tempo");
+      const tempo = Number(tempoInput?.value || 120);
+      try {
+        const midiBytes = buildMelodyMidiBytes(melodySegments, tempo);
+        const blob = new Blob([midiBytes], { type: "audio/midi" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const base = currentFileName ? currentFileName.replace(/\.wav$/i, "") : "pitch_analysis";
+        link.href = url;
+        link.download = `${base}_melody_utau.mid`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(i18n[currentLang].melody_midi_export_done);
+      } catch (error) {
+        console.error("MIDI export error:", error);
+        showToast(`${i18n[currentLang].melody_midi_export_error}${error.message || error}`);
+      }
+    }
+
+    // Export the unfiltered pitch track separately from the hysteresis melody.
+    function downloadRawMidi() {
+      if (!rawMidiSegments.length) return;
+      const tempoInput = document.getElementById("melody-midi-tempo");
+      const tempo = Number(tempoInput?.value || 120);
+      try {
+        const midiBytes = buildMelodyMidiBytes(
+          rawMidiSegments,
+          tempo,
+          "UTAU Raw Pitch",
+          "Raw F0 quantized to nearest semitone; no smoothing or hysteresis"
+        );
+        const blob = new Blob([midiBytes], { type: "audio/midi" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const base = currentFileName ? currentFileName.replace(/\.wav$/i, "") : "pitch_analysis";
+        link.href = url;
+        link.download = `${base}_raw_pitch_utau.mid`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(i18n[currentLang].raw_midi_export_done);
+      } catch (error) {
+        console.error("Raw MIDI export error:", error);
+        showToast(`${i18n[currentLang].raw_midi_export_error}${error.message || error}`);
+      }
     }
 
     // Bind melody extraction settings and export a time-series CSV that the UTAU tab can read.
@@ -1940,6 +2175,8 @@
       const smoothing = document.getElementById("melody-smoothing");
       const extractButton = document.getElementById("btn-extract-melody");
       const exportButton = document.getElementById("btn-export-melody-csv");
+      const midiExportButton = document.getElementById("btn-export-melody-midi");
+      const rawMidiExportButton = document.getElementById("btn-export-raw-midi");
       [hysteresis, minDuration, smoothing].forEach((control) => {
         control?.addEventListener("input", () => {
           updateMelodyControlLabels();
@@ -1951,6 +2188,8 @@
         });
       });
       extractButton?.addEventListener("click", extractMelody);
+      midiExportButton?.addEventListener("click", downloadMelodyMidi);
+      rawMidiExportButton?.addEventListener("click", downloadRawMidi);
       exportButton?.addEventListener("click", () => {
         if (!melodyRows.length || !melodySegments.length) return;
         const rows = ["time_sec,frequency_hz,note,score_0_to_10,midi,segment_id"];
