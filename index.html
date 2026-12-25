@@ -536,9 +536,83 @@
               </button>
             </div>
 
-            <div class="w-full h-64 sm:h-72 rounded-2xl bg-slate-950/55 border border-white/15 p-2 relative overflow-hidden" data-tooltip-ja="音声全体の音の高さの変化（0〜10）。クリックするとその時間にシークできます。" data-tooltip-en="Full-track pitch curve (0–10). Click anywhere on the chart to jump playback to that time.">
+            <div class="w-full h-64 sm:h-72 rounded-2xl bg-slate-950/55 border border-white/15 p-2 relative overflow-hidden" data-tooltip-ja="青線は元の音高、緑の段階線はヒステリシスで抽出したメロディーです。クリックするとその時間にシークできます。" data-tooltip-en="Blue: raw pitch. Green step line: hysteresis-extracted melody. Click to seek.">
               <canvas id="pitch-chart" class="w-full h-full block cursor-crosshair"></canvas>
             </div>
+          </div>
+
+          <!-- 中段2: ヒステリシスによる大まかなメロディー抽出 -->
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="music-2" class="w-5 h-5 text-emerald-300"></i>
+                <div>
+                  <h3 class="font-semibold text-base" data-i18n="melody_heading">ヒステリシス・メロディー抽出</h3>
+                  <p class="text-[11px] text-white/60 mt-0.5" data-i18n="melody_sub">細かな音高揺れを抑え、安定した音符列を抽出します。</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-extract-melody" type="button" disabled class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-400/30 disabled:opacity-40 disabled:pointer-events-none border border-emerald-300/30 text-xs font-semibold text-emerald-100 transition-colors">
+                  <i data-lucide="audio-waveform" class="w-3.5 h-3.5 inline mr-1"></i><span data-i18n="btn_extract_melody">メロディーを抽出</span>
+                </button>
+                <button id="btn-export-melody-csv" type="button" disabled class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-sky-400/25 disabled:opacity-40 disabled:pointer-events-none border border-white/25 text-xs font-semibold transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5 inline mr-1"></i><span data-i18n="btn_export_melody">抽出CSVを保存</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="glass-card-inner rounded-2xl p-4">
+                <div class="flex justify-between items-center text-xs mb-2">
+                  <label for="melody-hysteresis" data-i18n="melody_hysteresis_label">音程変化のヒステリシス</label>
+                  <span id="melody-hysteresis-value" class="font-mono bg-white/15 px-2 py-0.5 rounded">18 cents</span>
+                </div>
+                <input type="range" id="melody-hysteresis" min="5" max="45" step="1" value="18" />
+                <p class="text-[10px] text-white/55 mt-2" data-i18n="melody_hysteresis_desc">音符境界に幅を持たせ、境界付近の細かな揺れで音符が往復しないようにします。</p>
+              </div>
+              <div class="glass-card-inner rounded-2xl p-4">
+                <div class="flex justify-between items-center text-xs mb-2">
+                  <label for="melody-min-duration" data-i18n="melody_duration_label">音符の最短継続時間</label>
+                  <span id="melody-min-duration-value" class="font-mono bg-white/15 px-2 py-0.5 rounded">140 ms</span>
+                </div>
+                <input type="range" id="melody-min-duration" min="60" max="500" step="10" value="140" />
+                <p class="text-[10px] text-white/55 mt-2" data-i18n="melody_duration_desc">短すぎる音符を前後の音符へ統合し、細かな誤検出を取り除きます。</p>
+              </div>
+              <div class="glass-card-inner rounded-2xl p-4">
+                <label for="melody-smoothing" class="text-xs block mb-2" data-i18n="melody_smoothing_label">中央値平滑化</label>
+                <select id="melody-smoothing" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-white">
+                  <option value="1">OFF</option>
+                  <option value="3" selected>3 frames</option>
+                  <option value="5">5 frames</option>
+                  <option value="7">7 frames</option>
+                </select>
+                <p class="text-[10px] text-white/55 mt-2" data-i18n="melody_smoothing_desc">隣接フレームの中央値を使い、瞬間的なピッチ誤差を抑えます。</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="glass-card-inner rounded-2xl p-3 text-center">
+                <p class="text-[10px] text-white/60" data-i18n="melody_stat_notes">抽出音符数</p>
+                <p id="melody-stat-notes" class="text-lg font-bold font-mono text-emerald-200 mt-0.5">--</p>
+              </div>
+              <div class="glass-card-inner rounded-2xl p-3 text-center">
+                <p class="text-[10px] text-white/60" data-i18n="melody_stat_range">音域</p>
+                <p id="melody-stat-range" class="text-sm font-bold font-mono text-sky-200 mt-1">--</p>
+              </div>
+              <div class="glass-card-inner rounded-2xl p-3 text-center">
+                <p class="text-[10px] text-white/60" data-i18n="melody_stat_frames">有声音フレーム</p>
+                <p id="melody-stat-frames" class="text-lg font-bold font-mono text-indigo-200 mt-0.5">--</p>
+              </div>
+              <div class="glass-card-inner rounded-2xl p-3 text-center">
+                <p class="text-[10px] text-white/60" data-i18n="melody_stat_state">抽出状態</p>
+                <p id="melody-status" class="text-xs font-semibold text-white/80 mt-1" data-i18n="melody_status_idle">WAV待ち</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-white/65">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-300 inline-block"></span><span data-i18n="melody_legend_raw">元の音高</span></span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-300 inline-block"></span><span data-i18n="melody_legend_extracted">抽出メロディー（段階状）</span></span>
+            </div>
+            <p class="text-[11px] text-white/55 leading-relaxed" data-i18n="melody_note">抽出結果は単旋律の概形です。和音・倍音・伴奏が強い音源では主旋律以外を追う場合があります。抽出CSVはUTAU歌唱生成タブでそのまま読み込めます。</p>
           </div>
 
           <!-- 下段: スケール設定 & プリセット -->
@@ -1079,6 +1153,25 @@
         stat_range: "検出周波数帯",
         chart_heading: "音高タイムライングラフ (0.0 – 10.0)",
         btn_export_csv: "CSVエクスポート",
+        melody_heading: "ヒステリシス・メロディー抽出",
+        melody_sub: "細かな音高揺れを抑え、安定した音符列を抽出します。",
+        btn_extract_melody: "メロディーを抽出",
+        btn_export_melody: "抽出CSVを保存",
+        melody_hysteresis_label: "音程変化のヒステリシス",
+        melody_hysteresis_desc: "音符境界に幅を持たせ、境界付近の細かな揺れで音符が往復しないようにします。",
+        melody_duration_label: "音符の最短継続時間",
+        melody_duration_desc: "短すぎる音符を前後の音符へ統合し、細かな誤検出を取り除きます。",
+        melody_smoothing_label: "中央値平滑化",
+        melody_smoothing_desc: "隣接フレームの中央値を使い、瞬間的なピッチ誤差を抑えます。",
+        melody_stat_notes: "抽出音符数",
+        melody_stat_range: "音域",
+        melody_stat_frames: "有声音フレーム",
+        melody_stat_state: "抽出状態",
+        melody_status_idle: "WAV待ち",
+        melody_status_ready: "抽出完了",
+        melody_legend_raw: "元の音高",
+        melody_legend_extracted: "抽出メロディー（段階状）",
+        melody_note: "抽出結果は単旋律の概形です。和音・倍音・伴奏が強い音源では主旋律以外を追う場合があります。抽出CSVはUTAU歌唱生成タブでそのまま読み込めます。",
         settings_heading: "0–10 マッピング範囲・スケール設定",
         preset_voice: "声 (80–1000Hz)",
         preset_piano: "ピアノ (27–4186Hz)",
@@ -1164,6 +1257,25 @@
         stat_range: "Pitch Range",
         chart_heading: "Pitch Timeline Chart (0.0 – 10.0)",
         btn_export_csv: "Export CSV",
+        melody_heading: "Hysteresis Melody Extraction",
+        melody_sub: "Suppress small pitch fluctuations and extract a stable note sequence.",
+        btn_extract_melody: "Extract Melody",
+        btn_export_melody: "Export Melody CSV",
+        melody_hysteresis_label: "Pitch-change hysteresis",
+        melody_hysteresis_desc: "Adds a margin around note boundaries to prevent rapid note switching near a semitone boundary.",
+        melody_duration_label: "Minimum note duration",
+        melody_duration_desc: "Merges notes that are too short into adjacent notes to remove brief false detections.",
+        melody_smoothing_label: "Median smoothing",
+        melody_smoothing_desc: "Uses the median of neighboring frames to reduce instant pitch errors.",
+        melody_stat_notes: "Extracted notes",
+        melody_stat_range: "Pitch range",
+        melody_stat_frames: "Voiced frames",
+        melody_stat_state: "Status",
+        melody_status_idle: "Waiting for WAV",
+        melody_status_ready: "Extraction complete",
+        melody_legend_raw: "Raw pitch",
+        melody_legend_extracted: "Extracted melody (step curve)",
+        melody_note: "This is a coarse monophonic melody estimate. Chords, strong harmonics, or accompaniment may cause tracking of a voice other than the lead melody. The exported CSV can be loaded directly in the UTAU synthesis tab.",
         settings_heading: "0–10 Mapping Range & Scale Settings",
         preset_voice: "Voice (80–1000Hz)",
         preset_piano: "Piano (27–4186Hz)",
@@ -1283,6 +1395,12 @@
 
       updateHeaderTitles();
       currentLangBadge.textContent = lang === "ja" ? "日本語 (JA)" : "English (EN)";
+      const melodyStatus = document.getElementById("melody-status");
+      if (melodyStatus) {
+        melodyStatus.textContent = melodySegments.length
+          ? dict.melody_status_ready
+          : (timelineData.length ? (lang === "ja" ? "有声音なし" : "No voiced notes") : dict.melody_status_idle);
+      }
 
       langOptions.forEach((card) => {
         const isSelected = card.getAttribute("data-lang-choice") === lang;
@@ -1390,6 +1508,8 @@
     let currentFileName = "";
     let durationSec = 0;
     let timelineData = []; // { time, freq, note, score }
+    let melodySegments = []; // { startSec, endSec, midi, note, freq }
+    let melodyRows = []; // hysteresis-processed rows, compatible with UTAU pitch CSV import
     let minHz = 80;
     let maxHz = 1000;
     let scaleMode = "log"; // "log" | "linear"
@@ -1528,6 +1648,16 @@
       }
 
       currentFileName = file.name;
+      melodySegments = [];
+      melodyRows = [];
+      const melodyExportButton = document.getElementById("btn-export-melody-csv");
+      if (melodyExportButton) melodyExportButton.disabled = true;
+      const melodyStatus = document.getElementById("melody-status");
+      if (melodyStatus) melodyStatus.textContent = currentLang === "ja" ? "解析中..." : "Analyzing...";
+      ["melody-stat-notes", "melody-stat-range", "melody-stat-frames"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = "--";
+      });
       audioFileBadge.textContent = file.name;
       detectStatusBadge.textContent = i18n[currentLang].status_analyzing;
 
@@ -1576,6 +1706,7 @@
         await audioCtx.close();
 
         recalculateScoresAndStats();
+        extractMelody();
         detectStatusBadge.textContent = i18n[currentLang].status_ready;
         showToast(i18n[currentLang].toast_done.replace("{count}", validCount));
       } catch (err) {
@@ -1584,6 +1715,262 @@
         showToast(i18n[currentLang].toast_invalid);
       }
     }
+
+    // MIDI note number -> frequency.
+    function melodyMidiToFrequency(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function melodyMedian(values) {
+      if (!values.length) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function updateMelodyControlLabels() {
+      const h = document.getElementById("melody-hysteresis");
+      const d = document.getElementById("melody-min-duration");
+      const hv = document.getElementById("melody-hysteresis-value");
+      const dv = document.getElementById("melody-min-duration-value");
+      if (h && hv) hv.textContent = `${h.value} cents`;
+      if (d && dv) dv.textContent = `${d.value} ms`;
+    }
+
+    // Hysteresis quantizer: a note transition must cross the semitone boundary
+    // plus/minus a cent margin, then remain stable for the configured hold time.
+    function extractMelody() {
+      const status = document.getElementById("melody-status");
+      const extractButton = document.getElementById("btn-extract-melody");
+      const exportButton = document.getElementById("btn-export-melody-csv");
+      const notesEl = document.getElementById("melody-stat-notes");
+      const rangeEl = document.getElementById("melody-stat-range");
+      const framesEl = document.getElementById("melody-stat-frames");
+      if (!timelineData.length || durationSec <= 0) {
+        melodySegments = [];
+        melodyRows = [];
+        if (status) status.textContent = i18n[currentLang].melody_status_idle;
+        if (notesEl) notesEl.textContent = "--";
+        if (rangeEl) rangeEl.textContent = "--";
+        if (framesEl) framesEl.textContent = "--";
+        if (extractButton) extractButton.disabled = true;
+        if (exportButton) exportButton.disabled = true;
+        drawPitchChart();
+        return;
+      }
+      if (extractButton) extractButton.disabled = false;
+
+      const hysteresisSemitones = Math.max(0.01, Number(document.getElementById("melody-hysteresis")?.value || 18) / 100);
+      const minDurationMs = Math.max(0, Number(document.getElementById("melody-min-duration")?.value || 140));
+      const smoothingWindow = Math.max(1, Number(document.getElementById("melody-smoothing")?.value || 3));
+      const radius = Math.floor(smoothingWindow / 2);
+      const frameDeltas = [];
+      for (let i = 1; i < timelineData.length; i++) {
+        const delta = timelineData[i].time - timelineData[i - 1].time;
+        if (delta > 0 && delta < 1) frameDeltas.push(delta);
+      }
+      const frameStep = melodyMedian(frameDeltas) || 0.05;
+      const holdSec = Math.max(frameStep, minDurationMs / 1000);
+      const gapResetSec = Math.max(frameStep * 2.5, 0.12);
+
+      const rawMidi = timelineData.map((pt) => pt.freq > 0 ? 69 + 12 * Math.log2(pt.freq / 440) : null);
+      const smoothedMidi = rawMidi.map((_, index) => {
+        const values = [];
+        for (let j = Math.max(0, index - radius); j <= Math.min(rawMidi.length - 1, index + radius); j++) {
+          if (rawMidi[j] !== null && Number.isFinite(rawMidi[j])) values.push(rawMidi[j]);
+        }
+        return values.length ? melodyMedian(values) : null;
+      });
+
+      let stableNote = null;
+      let pendingNote = null;
+      let pendingSince = 0;
+      let lastVoicedTime = -Infinity;
+      const track = new Array(timelineData.length).fill(null);
+
+      for (let i = 0; i < timelineData.length; i++) {
+        const time = timelineData[i].time;
+        const midiValue = smoothedMidi[i];
+        if (midiValue === null || !Number.isFinite(midiValue)) {
+          pendingNote = null;
+          continue;
+        }
+
+        if (time - lastVoicedTime > gapResetSec) {
+          stableNote = null;
+          pendingNote = null;
+        }
+        lastVoicedTime = time;
+
+        if (stableNote === null) {
+          stableNote = Math.round(midiValue);
+          track[i] = stableNote;
+          continue;
+        }
+
+        let direction = 0;
+        if (midiValue >= stableNote + 0.5 + hysteresisSemitones) direction = 1;
+        else if (midiValue <= stableNote - 0.5 - hysteresisSemitones) direction = -1;
+
+        if (direction === 0) {
+          pendingNote = null;
+          track[i] = stableNote;
+          continue;
+        }
+
+        const candidate = Math.round(midiValue);
+        if (candidate === stableNote) {
+          pendingNote = null;
+          track[i] = stableNote;
+          continue;
+        }
+        if (candidate !== pendingNote) {
+          pendingNote = candidate;
+          pendingSince = time;
+        } else if (time - pendingSince >= holdSec) {
+          stableNote = pendingNote;
+          pendingNote = null;
+        }
+        track[i] = stableNote;
+      }
+
+      // Bridge only short unvoiced dropouts when both sides carry the same note.
+      for (let i = 0; i < track.length;) {
+        if (track[i] !== null) { i++; continue; }
+        const start = i;
+        while (i < track.length && track[i] === null) i++;
+        const end = i;
+        const before = start > 0 ? track[start - 1] : null;
+        const after = end < track.length ? track[end] : null;
+        const gapStart = timelineData[start]?.time ?? 0;
+        const gapEnd = end < timelineData.length ? timelineData[end].time : durationSec;
+        if (before !== null && after !== null && before === after && (gapEnd - gapStart) * 1000 <= Math.max(0, minDurationMs * 0.75)) {
+          for (let j = start; j < end; j++) track[j] = before;
+        }
+      }
+
+      // Remove short isolated note runs by merging each into the closest neighbor.
+      let runs = [];
+      for (let i = 0; i < track.length;) {
+        const start = i;
+        const note = track[i];
+        while (i < track.length && track[i] === note) i++;
+        const endTime = i < timelineData.length ? timelineData[i].time : durationSec;
+        const startTime = timelineData[start]?.time ?? 0;
+        runs.push({ start, end: i, note, durationMs: Math.max(0, (endTime - startTime) * 1000) });
+      }
+      for (let r = 0; r < runs.length; r++) {
+        const run = runs[r];
+        if (run.note === null || run.durationMs >= minDurationMs) continue;
+        const prev = r > 0 && runs[r - 1].note !== null ? runs[r - 1] : null;
+        const next = r + 1 < runs.length && runs[r + 1].note !== null ? runs[r + 1] : null;
+        if (!prev && !next) continue;
+        let replacement;
+        if (prev && next) {
+          const prevDistance = Math.abs(run.note - prev.note);
+          const nextDistance = Math.abs(run.note - next.note);
+          replacement = prevDistance === nextDistance
+            ? (prev.durationMs >= next.durationMs ? prev.note : next.note)
+            : (prevDistance < nextDistance ? prev.note : next.note);
+        } else replacement = prev ? prev.note : next.note;
+        for (let j = run.start; j < run.end; j++) track[j] = replacement;
+      }
+
+      // Convert the stabilized frame series into contiguous note segments.
+      melodySegments = [];
+      for (let i = 0; i < track.length;) {
+        if (track[i] === null) { i++; continue; }
+        const start = i;
+        const midi = track[i];
+        while (i < track.length && track[i] === midi) i++;
+        const startSec = timelineData[start].time;
+        const endSec = i < timelineData.length ? timelineData[i].time : durationSec;
+        const freq = melodyMidiToFrequency(midi);
+        melodySegments.push({ startSec, endSec, midi, note: freqToNote(freq), freq });
+      }
+
+      const frameSegmentIds = new Array(track.length).fill("");
+      melodySegments.forEach((segment, segmentIndex) => {
+        let first = 0;
+        while (first < timelineData.length && timelineData[first].time < segment.startSec) first++;
+        let last = first;
+        while (last < timelineData.length && timelineData[last].time < segment.endSec) {
+          frameSegmentIds[last] = String(segmentIndex + 1);
+          last++;
+        }
+      });
+      melodyRows = timelineData.map((pt, i) => {
+        const midi = track[i];
+        const freq = midi === null ? 0 : melodyMidiToFrequency(midi);
+        return {
+          time: pt.time,
+          freq,
+          note: freq > 0 ? freqToNote(freq) : "",
+          score: freq > 0 ? freqToScore(freq) : null,
+          midi,
+          segmentId: frameSegmentIds[i]
+        };
+      });
+
+      const validMidi = melodySegments.map((segment) => segment.midi);
+      const validFrameCount = track.filter((midi) => midi !== null).length;
+      if (notesEl) notesEl.textContent = String(melodySegments.length);
+      if (rangeEl) {
+        rangeEl.textContent = validMidi.length
+          ? `${midiToMelodyName(Math.min(...validMidi))} – ${midiToMelodyName(Math.max(...validMidi))}`
+          : "--";
+      }
+      if (framesEl) framesEl.textContent = `${validFrameCount} / ${track.length}`;
+      if (status) {
+        status.textContent = melodySegments.length ? i18n[currentLang].melody_status_ready : (currentLang === "ja" ? "有声音なし" : "No voiced notes");
+      }
+      if (exportButton) exportButton.disabled = melodySegments.length === 0;
+      drawPitchChart();
+    }
+
+    function midiToMelodyName(midi) {
+      const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+      return `${names[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+    }
+
+    // Bind melody extraction settings and export a time-series CSV that the UTAU tab can read.
+    (() => {
+      const hysteresis = document.getElementById("melody-hysteresis");
+      const minDuration = document.getElementById("melody-min-duration");
+      const smoothing = document.getElementById("melody-smoothing");
+      const extractButton = document.getElementById("btn-extract-melody");
+      const exportButton = document.getElementById("btn-export-melody-csv");
+      [hysteresis, minDuration, smoothing].forEach((control) => {
+        control?.addEventListener("input", () => {
+          updateMelodyControlLabels();
+          if (timelineData.length) extractMelody();
+        });
+        control?.addEventListener("change", () => {
+          updateMelodyControlLabels();
+          if (timelineData.length) extractMelody();
+        });
+      });
+      extractButton?.addEventListener("click", extractMelody);
+      exportButton?.addEventListener("click", () => {
+        if (!melodyRows.length || !melodySegments.length) return;
+        const rows = ["time_sec,frequency_hz,note,score_0_to_10,midi,segment_id"];
+        melodyRows.forEach((pt) => {
+          const freq = pt.freq > 0 ? pt.freq.toFixed(2) : "";
+          const score = pt.score !== null ? pt.score.toFixed(3) : "";
+          rows.push(`${pt.time.toFixed(3)},${freq},${pt.note},${score},${pt.midi ?? ""},${pt.segmentId}`);
+        });
+        const blob = new Blob(["\uFEFF", rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const base = currentFileName ? currentFileName.replace(/\.wav$/i, "") : "pitch_analysis";
+        link.href = url;
+        link.download = `${base}_melody_hysteresis.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(currentLang === "ja" ? "抽出メロディーCSVを保存しました。UTAUタブで読み込めます。" : "Melody CSV exported. Load it in the UTAU tab.");
+      });
+      updateMelodyControlLabels();
+    })();
 
     // タイムライングラフ (Canvas) 描画
     function drawPitchChart() {
@@ -1662,6 +2049,36 @@
         }
       }
       ctx.stroke();
+
+      // Hysteresis-extracted melody overlay: a stable, quantized step curve.
+      if (melodySegments.length) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.98)";
+        ctx.lineWidth = 3.0;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.shadowColor = "rgba(52, 211, 153, 0.42)";
+        ctx.shadowBlur = 5;
+        ctx.beginPath();
+        let previous = null;
+        for (const segment of melodySegments) {
+          const x1 = padLeft + (segment.startSec / durationSec) * plotW;
+          const x2 = padLeft + (segment.endSec / durationSec) * plotW;
+          const score = freqToScore(segment.freq);
+          if (score === null) continue;
+          const y = padTop + plotH - (score / 10) * plotH;
+          if (!previous || segment.startSec > previous.endSec + 0.001) {
+            ctx.moveTo(x1, y);
+          } else {
+            ctx.lineTo(x1, previous.y);
+            ctx.lineTo(x1, y);
+          }
+          ctx.lineTo(x2, y);
+          previous = { endSec: segment.endSec, y };
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 再生ヘッド（Playhead）描画
       const curTime = audioEl.currentTime || 0;
